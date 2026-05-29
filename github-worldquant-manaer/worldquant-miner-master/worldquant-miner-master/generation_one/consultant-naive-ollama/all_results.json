@@ -1,0 +1,912 @@
+[
+  {
+    "expression": "rank(ts_delta(fundamental6.eps, 20)) * rank(ts_corr(fundamental6.eps, fundamental6.cashflow_op, 60))",
+    "alpha_id": "4cPqdU5j94vG9hSDJBS9Bnu",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460645
+  },
+  {
+    "expression": "scale(decay_linear(ts_delta(news12.current_to_moving_volume_ratio, 5), 10)) * rank(news12.five_minute_price_change_pct)",
+    "alpha_id": "yh4V9qL4SF96VjQZZJWza",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460656
+  },
+  {
+    "expression": "zscore(ts_mean(fundamental6.eps, 20) / ts_std_dev(fundamental6.eps, 60))",
+    "alpha_id": "28uy8B1rh50rbgbn9TQfXYS",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460663
+  },
+  {
+    "expression": "decay_linear(ts_delta(model16.earnings_certainty_rank_derivative, 5), 20) * rank(model16.cashflow_efficiency_rank_derivative)",
+    "alpha_id": "hIuiHepn4YUbh11ax2Zgrv3",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460668
+  },
+  {
+    "expression": "rank(ts_mean(analyst4.adj_net_income_avg, 20)) - rank(ts_std_dev(analyst4.adj_net_income_stddev, 60))",
+    "alpha_id": "1eO83a8JL5gxaS6jRwPKBn9",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460674
+  },
+  {
+    "expression": "rank(decay_linear(model16.fscore_momentum, 10)) * zscore(ts_delta(model16.fscore_surface_accel, 5))",
+    "alpha_id": "1zC7ETahj4YC8G7EgVo7Tdb",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460686
+  },
+  {
+    "expression": "zscore(decay_linear(ts_delta(fundamental6.cashflow_op / fundamental6.assets, 10), 30))",
+    "alpha_id": "2f8L2x8a34wka8e1edjpD99M",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460696
+  },
+  {
+    "expression": "rank(ts_rank(model51.beta_last_60_days_spy, 120)) * zscore(model51.correlation_last_30_days_spy - model51.correlation_last_90_days_spy)",
+    "alpha_id": "1kYNWnfyC4pdaZPHcnQWKEb",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460701
+  },
+  {
+    "expression": "zscore(ts_mean(fundamental6.eps, 60) - ts_mean(fundamental6.eps, 120)) / rank(ts_std_dev(fundamental6.eps, 120))",
+    "alpha_id": "4gLDpnGL5cR9tmfNanvxrO",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460725
+  },
+  {
+    "expression": "decay_linear(ts_rank(model16.fscore_growth, 60), 20) * zscore(model16.growth_potential_rank_derivative)",
+    "alpha_id": "1JIRKS8Cw4BE8VjyVEbvh4R",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460731
+  },
+  {
+    "expression": "scale(ts_delta(analyst4.adj_net_income_median, 20)) * rank(analyst4.anl4_afv4_eps_number)",
+    "alpha_id": "2M0I4Ldp053q9EN7IfveCcK",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460736
+  },
+  {
+    "expression": "decay_linear(ts_rank(model16.fscore_value, 60), 20) * zscore(model16.relative_valuation_rank_derivative)",
+    "alpha_id": "2tpiRmfWg4lvcfC12TUCafkM",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460744
+  },
+  {
+    "expression": "decay_linear(ts_delta(analyst4.anl4_afv4_cfps_mean, 10), 20) * rank(analyst4.anl4_afv4_cfps_number)",
+    "alpha_id": "23FvMQfAN4sPcjUZezFsHVj",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460749
+  },
+  {
+    "expression": "rank(ts_corr(analyst4.anl4_basicconafv110_mean, fundamental6.eps, 20)) * rank(analyst4.anl4_basicconafv110_numest)",
+    "alpha_id": "2TTEZlgQb51oao315B49alf0",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460755
+  },
+  {
+    "expression": "rank(ts_corr(fundamental6.cashflow_invst, fundamental6.capex, 60)) * zscore(fundamental6.cashflow_op / fundamental6.assets)",
+    "alpha_id": "4yoaUKcnD4p9aHJEXyo94on",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460756
+  },
+  {
+    "expression": "rank(ts_delta(fundamental6.bookvalue_ps, 120)) * zscore(fundamental6.eps / fundamental6.bookvalue_ps)",
+    "alpha_id": "p11bJgMD4s8bVZ12cJXBCef",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460763
+  },
+  {
+    "expression": "zscore(ts_delta(analyst4.actual_sales_value_quarterly, 4)) * rank(analyst4.anl4_afv4_eps_mean)",
+    "alpha_id": "2ZMwcf4Uo5h5agUJSQwXLMy",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460768
+  },
+  {
+    "expression": "zscore(ts_corr(analyst4.anl4_ady_median, fundamental6.eps, 20)) * rank(analyst4.anl4_ady_numest)",
+    "alpha_id": "14zYModBj4OtcMDoA8OO3U2",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460774
+  },
+  {
+    "expression": "decay_linear(ts_delta(model16.fscore_bfl_surface_accel, 5), 20) * rank(model16.fscore_bfl_surface)",
+    "alpha_id": "2OWwjFcMq4Xt9A810blZQeqa",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460825
+  },
+  {
+    "expression": "scale(ts_corr(analyst4.anl4_basicconltv110_median, fundamental6.eps, 60)) * rank(analyst4.anl4_basicconltv110_numest)",
+    "alpha_id": "4cLqahbUD4GvbwBTznX7Gm1",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460827
+  },
+  {
+    "expression": "zscore(ts_delta(fundamental6.assets_curr / fundamental6.assets, 60)) * rank(fundamental6.current_ratio)",
+    "alpha_id": "1dwgKr9Ew4CubSigiN6EV2k",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460832
+  },
+  {
+    "expression": "\"zscore(ts_regression(fscore_bfl_value, fscore_bfl_growth, 60, lag=1))\",",
+    "alpha_id": "3rq01U5Di4As9G31cMAElWym",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460961
+  },
+  {
+    "expression": "\"rank(decay_linear(anl4_afv4_eps_mean, 10)) * rank(ts_corr(returns, anl4_afv4_eps_number, 20))\",",
+    "alpha_id": "cILXg96w4E4b2u803BCzOn",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460961
+  },
+  {
+    "expression": "\"-1 * rank(ts_delta(bookvalue_ps, 20)) * rank(ts_std_dev(returns, 10))\",",
+    "alpha_id": "32DFFkbdl4y1aEQ6NAMHrgQ",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460962
+  },
+  {
+    "expression": "\"scale(rank(ts_sum(ts_delta(anl4_afv4_cfps_mean, 5), 20))) * zscore(ts_std_dev(volume, 10))\",",
+    "alpha_id": "4DrMqVen65jWa5s19BKaWV3C",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460969
+  },
+  {
+    "expression": "\"ts_zscore(actual_eps_value, 20) * rank(ts_corr(ts_delta(close, 5), anl4_ady_mean, 30))\",",
+    "alpha_id": "aKC8e3Pi4BgaSO1g5XAlmiK",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460981
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(debt_lt, 120)) * rank(ts_delta(current_ratio, 60))\",",
+    "alpha_id": "18rndNeyu4Q48yy1acIli66g",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460981
+  },
+  {
+    "expression": "\"rank(ts_decay_linear(anl4_ady_pu, 10)) * rank(ts_delta(eps, 20))\",",
+    "alpha_id": "1tzZbK6Ed4PJaPWK04LEG5V",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460988
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 5), anl4_adxqfv110_mean, 60)) * rank(ts_rank(bookvalue_ps, 30))\",",
+    "alpha_id": "3e3ulqlC54FaJNsfQtsU86",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460989
+  },
+  {
+    "expression": "\"zscore(ts_regression(ts_delta(fscore_bfl_growth, 10), returns, 60))\",",
+    "alpha_id": "1YjVSy3Pi4BQczcTka1XlRy",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460989
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_eps_high, 5), 20)) * rank(-1 * ts_std_dev(volume, 10))\",",
+    "alpha_id": "3E1PGsddR4AZ9Sk1cZCdKOpW",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460998
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(debt_st, 60)) * rank(ts_delta(cash_st, 30))\",",
+    "alpha_id": "2BVXc88Em4GpayF6HnRnQxM",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460998
+  },
+  {
+    "expression": "\"scale(rank(ts_delta(fscore_bfl_total, 20))) * zscore(ts_corr(close, fscore_bfl_surface, 30))\",",
+    "alpha_id": "2E1uw08xn4oz9kpWooiuHaW",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779460999
+  },
+  {
+    "expression": "\"zscore(ts_regression(fscore_bfl_value, anl4_afv4_eps_median, 120))\",",
+    "alpha_id": "4kEpcA9FG4AX9R8QvzI3C1N",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461006
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(goodwill, 120)) * rank(ts_std_dev(returns, 20))\",",
+    "alpha_id": "3JKaVi5js4Uf97NNsUgRm3P",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461062
+  },
+  {
+    "expression": "\"rank(ts_decay_linear(ts_delta(anl4_ady_low, 5), 10)) * rank(ts_rank(assets_curr, 60))\",",
+    "alpha_id": "HS08B5ke4Iuc9ZzFTYwxX",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461067
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_cfps_high, 5), 30)) * rank(ts_delta(cogs, 20))\",",
+    "alpha_id": "44Wn5Cgde4BPcwOSBnpCs3f",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461079
+  },
+  {
+    "expression": "\"where(ts_delta(fscore_bfl_surface, 5) > 0.1, rank(ts_delta(revenue, 10)), rank(ts_delta(employees, 10)))\",",
+    "alpha_id": "3cekEZ7864JkaRpwd17owEG",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461080
+  },
+  {
+    "expression": "\"zscore(ts_decay_linear(fscore_bfl_momentum, 60)) * rank(ts_rank(fscore_bfl_growth, 30))\",",
+    "alpha_id": "qoyxHc0E4V5bT9DSbrAcdb",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461101
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 20), anl4_ady_median, 60)) * rank(ts_rank(bookvalue_ps, 60))\",",
+    "alpha_id": "3HpNu4a7m4CPaweIJr176YY",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461115
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_eps_low, 5), 20)) * rank(-1 * ts_std_dev(close, 10))\",",
+    "alpha_id": "Nt5rF6n64gBcBuMctfodsL",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461115
+  },
+  {
+    "expression": "\"rank(ts_decay_linear(ts_delta(anl4_adxqfv110_mean, 5), 10)) * rank(ts_rank(assets, 60))\",",
+    "alpha_id": "2wc7fpz150FaSIRP8ztjG7",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461121
+  },
+  {
+    "expression": "\"zscore(ts_decay_linear(fscore_bfl_value, 60)) * rank(ts_rank(fscore_bfl_growth, 20))\",",
+    "alpha_id": "297mBz5y4k1bFq11YauoyMM",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461129
+  },
+  {
+    "expression": "\"zscore(ts_regression(fscore_bfl_momentum, anl4_afv4_eps_number, 60))\",",
+    "alpha_id": "1FrVhW1M94UzciiLcXR7Jd7",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461140
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_div_high, 5), 20)) * rank(ts_delta(cashflow_op, 10))\",",
+    "alpha_id": "2q2weJ2NO4IFbIT1e5O1AOCq",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461146
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 5), anl4_afv4_cfps_mean, 60)) * rank(ts_rank(bookvalue_ps, 120))\",",
+    "alpha_id": "3YI9qr2NT4oI9b1mRH1jqLD",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461159
+  },
+  {
+    "expression": "\"zscore(ts_regression(ts_delta(fscore_bfl_surface, 5), returns, 30))\",",
+    "alpha_id": "4swsXI8sL4Q3aOh1ePIOPVby",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461160
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_ady_low, 5), 20)) * rank(-1 * ts_std_dev(volume, 20))\",",
+    "alpha_id": "35ESzcgFJ4AV9Qx14moNA6SQ",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461160
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(intangible_assets, 120)) * rank(ts_delta(cashflow_fin, 30))\",",
+    "alpha_id": "1F09T06pz4yja1VRasvnkAJ",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461167
+  },
+  {
+    "expression": "\"scale(rank(ts_delta(fscore_bfl_total, 10))) * zscore(ts_corr(close, fscore_bfl_momentum, 60))\",",
+    "alpha_id": "2C7AW8bd04KwbLoLf96D0uU",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461167
+  },
+  {
+    "expression": "\"where(ts_rank(beta_last_30_days_spy, 30) > 0.9, rank(ts_delta(cogs, 10)), -1 * rank(ts_delta(revenue, 10)))\",",
+    "alpha_id": "AwzM06kT4Ri9TaLPGijn57",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461168
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 20), anl4_ady_mean, 60)) * rank(ts_delta(assets, 20))\",",
+    "alpha_id": "1dJMj53KF4i7aoo74zuizKk",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461175
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(long_term_debt, 120)) * rank(ts_std_dev(returns, 10))\",",
+    "alpha_id": "47RIIX3gj4BZaU9q7urJmFD",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461175
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_div_median, 5), 20)) * rank(ts_delta(cashflow_invst, 10))\",",
+    "alpha_id": "2K8DqG5Vj55J8L5OeUpRtic",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461175
+  },
+  {
+    "expression": "\"rank(ts_regression(ts_delta(close, 10), volume, 60)) * rank(ts_delta(fscore_bfl_value, 5))\",",
+    "alpha_id": "3CQTiNdlM4MRb2utkHwfWzR",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461182
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(goodwill_amortization, 120)) * rank(ts_delta(depre_amort, 30))\",",
+    "alpha_id": "4F2Gy4DX5jI9HqXi65qdF0",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461182
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 5), anl4_afv4_cfps_low, 60)) * rank(ts_rank(bookvalue_ps, 60))\",",
+    "alpha_id": "2Cr83d52j4tn9dsPpARS3wc",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461183
+  },
+  {
+    "expression": "\"zscore(ts_regression(ts_delta(fscore_bfl_surface, 10), returns, 120))\",",
+    "alpha_id": "nVvVI3a14VSczj13pPH9gib",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461190
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_ady_median, 5), 20)) * rank(-1 * ts_std_dev(close, 20))\",",
+    "alpha_id": "M8L2t5iQ55qaTkt4xDlwmR",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461196
+  },
+  {
+    "expression": "\"scale(rank(ts_delta(fscore_bfl_total, 5))) * zscore(ts_corr(close, fscore_bfl_growth, 30))\",",
+    "alpha_id": "23SZk8fNZ4lmc6D6jlB8qhH",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461196
+  },
+  {
+    "expression": "\"zscore(ts_regression(fscore_bfl_momentum, anl4_afv4_eps_low, 120))\",",
+    "alpha_id": "4EJNHm5Ok4IdaWW163srmyky",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461203
+  },
+  {
+    "expression": "\"rank(ts_decay_linear(ts_delta(anl4_adxqfv110_median, 5), 10)) * rank(ts_rank(assets_curr, 120))\",",
+    "alpha_id": "2SmCHW8pu4l3ctPUFC0DNeZ",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461208
+  },
+  {
+    "expression": "\"where(ts_rank(correlation_last_60_days_spy, 30) > 0.8, rank(ts_delta(eps, 10)), -1 * rank(ts_delta(cashflow, 10)))\",",
+    "alpha_id": "2eLPRcepd50n9lL19uSrq5lO",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461208
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_div_low, 5), 20)) * rank(ts_delta(cashflow_fin, 10))\",",
+    "alpha_id": "2uXAecIx4it9zHXx44XnVj",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461216
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 20), anl4_afv4_eps_mean, 60)) * rank(ts_rank(bookvalue_ps, 60))\",",
+    "alpha_id": "3BZ98u2HW4VV8x4sA8Wah8R",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461217
+  },
+  {
+    "expression": "\"zscore(ts_regression(ts_delta(fscore_bfl_growth, 10), returns, 30))\",",
+    "alpha_id": "4nlmC66Z94oEbsmGYHMx596",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461223
+  },
+  {
+    "expression": "\"zscore(ts_regression(fscore_bfl_value, anl4_afv4_cfps_high, 60))\",",
+    "alpha_id": "2wZA2s7bl4gSak9zjoqEwsI",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461230
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_afv4_div_mean, 5), 20)) * rank(ts_delta(cashflow_op, 20))\",",
+    "alpha_id": "2xkRAJ3Bq5goctR17PLwn7AJ",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461253
+  },
+  {
+    "expression": "\"zscore(ts_decay_linear(fscore_bfl_surface, 60)) * rank(ts_rank(fscore_bfl_momentum, 30))\",",
+    "alpha_id": "iE0SjeWo4Oa9fzgAVfF0q3",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461254
+  },
+  {
+    "expression": "\"rank(ts_corr(ts_delta(close, 20), anl4_ady_mean, 30)) * rank(ts_rank(bookvalue_ps, 120))\",",
+    "alpha_id": "4o6yj8dII4CS9ZteIto9vxs",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461260
+  },
+  {
+    "expression": "\"rank(ts_sum(ts_delta(anl4_adxqfv110_pu, 5), 20)) * rank(-1 * ts_std_dev(close, 5))\",",
+    "alpha_id": "2jqHy06MN4RN8JNSwnSP9XU",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461261
+  },
+  {
+    "expression": "\"scale(rank(ts_delta(fscore_bfl_momentum, 30))) * zscore(ts_corr(close, fscore_bfl_growth, 30))\",",
+    "alpha_id": "2D9fAgdJW56cb6L16oExXSxv",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461315
+  },
+  {
+    "expression": "\"rank(ts_decay_linear(ts_delta(anl4_afv4_eps_std, 5), 10)) * rank(ts_rank(assets_curr, 60))\",",
+    "alpha_id": "1dTFZRafS4D2bYhryzSa2pn",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461323
+  },
+  {
+    "expression": "\"-1 * rank(ts_rank(allowance_for_doubtful_accounts, 120)) * rank(ts_std_dev(returns, 10))\",",
+    "alpha_id": "3RBaIcTv4s19VC15isRoEFF",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461329
+  },
+  {
+    "expression": "\"rank(ts_regression(ts_delta(close, 10), volume, 30)) * rank(ts_delta",
+    "alpha_id": "2LhNwFfka4RLakR12jLLcaCr",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461335
+  },
+  {
+    "expression": "rank(divide(anl4_afv4_eps_mean, ts_mean(anl4_afv4_eps_mean, 60))) * rank(ts_delta(close, 10))",
+    "alpha_id": "0mz3KwbG",
+    "sharpe": -0.86,
+    "fitness": -0.4,
+    "turnover": 0.309,
+    "margin": -0.000423,
+    "grade": "INFERIOR",
+    "timestamp": 1779461612
+  },
+  {
+    "expression": "-1 * ts_corr(rank(anl4_afv4_eps_mean), rank(close), 20)",
+    "alpha_id": "Wj9QW78G",
+    "sharpe": -0.65,
+    "fitness": -0.24,
+    "turnover": 0.2031,
+    "margin": -0.000278,
+    "grade": "INFERIOR",
+    "timestamp": 1779461614
+  },
+  {
+    "expression": "rank(ts_delta(anl4_ady_mean, 10)) * -1 * rank(ts_rank(volume, 20))",
+    "alpha_id": "3AoMUE9Q14rab1sGljNWwxL",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779461617
+  },
+  {
+    "expression": "rank(ts_delta(anl4_afv4_cfps_mean, 5)) * -1 * rank(ts_std_dev(returns, 20))",
+    "alpha_id": "VkOjYblw",
+    "sharpe": -0.23,
+    "fitness": -0.1,
+    "turnover": 0.178,
+    "margin": -0.000386,
+    "grade": "INFERIOR",
+    "timestamp": 1779461791
+  },
+  {
+    "expression": "\"zscore(ts_decay_linear(ts_delta(actual_eps_value_quarterly, 1), 10)) - zscore(ts_decay_linear(ts_delta(actual_sales_value_quarterly, 1), 10))\",",
+    "alpha_id": "4GcATj6h4I49nezzaaxhrn",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779462945
+  },
+  {
+    "expression": "\"rank(ts_sum(returns, 20)) / rank(ts_std_dev(returns, 20))\",",
+    "alpha_id": "2xdDf22U4YVccsYvcHdbOZ",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463007
+  },
+  {
+    "expression": "\"where(returns < 0, -1 * rank(ts_rank(volume, 10)), rank(ts_rank(volume, 10)))\",",
+    "alpha_id": "3YQTVa3X24jdc7QNbvXpDQy",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463014
+  },
+  {
+    "expression": "\"rank(correlation(close, anl4_afv4_cfps_mean, 60)) * rank(ts_delta(anl4_afv4_cfps_mean, 20))\",",
+    "alpha_id": "3x5MYtbRR4GJa4RsgEPTlsC",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463021
+  },
+  {
+    "expression": "\"rank(ts_sum(capex / assets, 250)) * rank(ts_mean(returns, 20))\",",
+    "alpha_id": "9CdTR5bL53uaGGfeV51Je1",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463033
+  },
+  {
+    "expression": "\"rank(ts_sum(returns, 120)) / rank(ts_std_dev(returns, 120))\",",
+    "alpha_id": "44aKgeeaY4gp8HXeFl73s1n",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463039
+  },
+  {
+    "expression": "\"rank(ts_mean(cashflow_op / assets, 250)) * rank(ts_sum(returns, 60))\",",
+    "alpha_id": "2vX1QHbvT4Ra8Fh1W0jHCGK",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463051
+  },
+  {
+    "expression": "\"scale(ts_rank(ts_mean(volume, 5) / ts_mean(volume, 60), 20)) * -1\",",
+    "alpha_id": "1ipxD5fhN4NY9VQ5mJ6rxLP",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463063
+  },
+  {
+    "expression": "rank(fscore_bfl_value) * -1 * rank(ts_delta(close, 20))",
+    "alpha_id": "vRdMmKZd",
+    "sharpe": 0.66,
+    "fitness": 0.3,
+    "turnover": 0.2394,
+    "margin": 0.000415,
+    "grade": "INFERIOR",
+    "timestamp": 1779463330
+  },
+  {
+    "expression": "rank(decay_linear(ts_delta(actual_eps_value_quarterly, 1), 60)) * rank(volume / ts_mean(volume, 20))",
+    "alpha_id": "4FdzgX1G84FSb9ZaQA29Cpi",
+    "sharpe": 0,
+    "fitness": 0,
+    "turnover": 0,
+    "margin": 0,
+    "grade": "FAILED",
+    "timestamp": 1779463334
+  },
+  {
+    "expression": "rank(zscore(ts_delta(bookvalue_ps, 1))) * -1 * rank(ts_delta(close, 5))",
+    "alpha_id": "mLZRXOZ9",
+    "sharpe": 1.79,
+    "fitness": 0.84,
+    "turnover": 0.6426,
+    "margin": 0.000442,
+    "grade": "INFERIOR",
+    "timestamp": 1779463427
+  },
+  {
+    "expression": "rank(ts_delta(fscore_surface, 10)) * rank(fscore_surface_accel)",
+    "alpha_id": "58M0vMzN",
+    "sharpe": -13.73,
+    "fitness": -6.53,
+    "turnover": 1.0,
+    "margin": -0.000453,
+    "grade": "INFERIOR",
+    "timestamp": 1779463521
+  }
+]

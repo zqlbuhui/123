@@ -1,0 +1,377 @@
+{
+  "version": 1,
+  "skills": {
+    "backtrader": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/backtrader/SKILL.md",
+      "computedHash": "d598500ab9a28ee9447fa491d267c063c5da806d2ae6b6c188506e7e492088f1"
+    },
+    "birdeye-api": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/birdeye-api/SKILL.md",
+      "computedHash": "1a9072a7994e89761a0e5f83f39957c661c8ef302fa61527df4fba75fd9e2b4c"
+    },
+    "coingecko-api": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/coingecko-api/SKILL.md",
+      "computedHash": "0cd6efa0ad6c585d8596c48d05fe3eab7402395bbeb852d50f9dcb2e6b4a9841"
+    },
+    "cointegration-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cointegration-analysis/SKILL.md",
+      "computedHash": "4f1d2b1e881da778bb42d166225fa29a8aa483b16f6aaa61812ee01ddd8f138b"
+    },
+    "copy-trading": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/copy-trading/SKILL.md",
+      "computedHash": "df2bfb720b13d2452359f3ab208686c48f06fc1ea4091f343fb6c88689f529fe"
+    },
+    "correlation-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/correlation-analysis/SKILL.md",
+      "computedHash": "059bf183cccd3ee0cd74de9d14569eeb46495a0691067faeb4efb9b40372f952"
+    },
+    "cost-basis-engine": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cost-basis-engine/SKILL.md",
+      "computedHash": "9d18de69493a2d338897c2c66dfd69163a2d9ef8a29ccedad45ed3be3933cca7"
+    },
+    "crypto-tax-export": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/crypto-tax-export/SKILL.md",
+      "computedHash": "9e5287bcc8f21069f07879c45f382a857ccda6774fc4f251897fe5602b8ca943"
+    },
+    "custom-indicators": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/custom-indicators/SKILL.md",
+      "computedHash": "da5ee376f524347c942fda68204c9f7f6c7eac79d20f677bba341ea422f6acb7"
+    },
+    "defillama-api": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/defillama-api/SKILL.md",
+      "computedHash": "c14aebb1f33b6c682e13b9418f1d71be0196dfda3ec43183a49f493a2b27e55a"
+    },
+    "dex-execution": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dex-execution/SKILL.md",
+      "computedHash": "a045063d4875be73869822d4dbf571a32260827a8592a5baec9300842c8a80f3"
+    },
+    "dex-pool-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dex-pool-analysis/SKILL.md",
+      "computedHash": "6746ec58f01c710ed3256a36f5493a0ced75e258097cfa2d23ee34fb4400a0f6"
+    },
+    "dexscreener-api": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dexscreener-api/SKILL.md",
+      "computedHash": "eee047e6f55032375a7cdd31213569883ddffc39868fc2f3850015d74c37ca2c"
+    },
+    "exit-strategies": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/exit-strategies/SKILL.md",
+      "computedHash": "ff86674962585a9b124a2f988f4dda70c048415a2f66b8649841c2416dbc8671"
+    },
+    "feature-engineering": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/feature-engineering/SKILL.md",
+      "computedHash": "7e5cd891dc05abeae061b6c5f17d15f7091bee1271a0baf9c87df2a4a56d6b9e"
+    },
+    "fixed-income": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/fixed-income/SKILL.md",
+      "computedHash": "25b93ed17c959e5b962f7f01be8195a40477e8f5fcf2e17eb164defe21ba9f2e"
+    },
+    "helius-api": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/helius-api/SKILL.md",
+      "computedHash": "79f15699ba2168546130a1b237fa26c4458c6b89c8bc95ce25e4cf5c387d5c1d"
+    },
+    "impermanent-loss": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/impermanent-loss/SKILL.md",
+      "computedHash": "54ca0acc69fc812ed80f1d778ead16ee87bb03c840f5918e7775d965e1846a35"
+    },
+    "jito-bundles": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/jito-bundles/SKILL.md",
+      "computedHash": "00f3eb4e6f08f4628ff4403bb63591915c291c08706feabbe7817cda748c3317"
+    },
+    "kelly-criterion": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/kelly-criterion/SKILL.md",
+      "computedHash": "b7e19d82d4fa2dfc2081ccab53514ade04509e6d44b545fbcc93f4b52d62302b"
+    },
+    "liquidity-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/liquidity-analysis/SKILL.md",
+      "computedHash": "5e538f4aa12af514ab434e2e32ab9950b6a132ff0fee0f12ca709fb11a993c34"
+    },
+    "lp-math": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/lp-math/SKILL.md",
+      "computedHash": "122086afc19d534f57568deb33196e6362bc87a2844c409227ed92405c736cd5"
+    },
+    "market-microstructure": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/market-microstructure/SKILL.md",
+      "computedHash": "1fdc12ebd81ff2842d97d8187ec7b6740adb2029a8ca92f4c8976300d177120f"
+    },
+    "market-microstructure-traditional": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/market-microstructure-traditional/SKILL.md",
+      "computedHash": "5784fd31125aeb3ccc2bbd16c4421f69c1a2ebe061ae7de2835bb0d86a604a38"
+    },
+    "mean-reversion": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mean-reversion/SKILL.md",
+      "computedHash": "b123cd0d27019ff3e737a130fad21b277cce2bdd6261c1440e1ac645374a8274"
+    },
+    "mev-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mev-analysis/SKILL.md",
+      "computedHash": "711646adad8a61a2c67a1083ff18f69d3bd8129f6dcba3eb3d93d820215526ef"
+    },
+    "ohlcv-processing": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ohlcv-processing/SKILL.md",
+      "computedHash": "15bcac8313454abbf177f91a091b242633121f0dfde1f41bae9a831cf079a5a7"
+    },
+    "options-pricing": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/options-pricing/SKILL.md",
+      "computedHash": "f672d50c285f7194733c225983c4314987c814929ba6a9ea4c0ac9bb267ebbf5"
+    },
+    "pandas-ta": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/pandas-ta/SKILL.md",
+      "computedHash": "d7ededc0839495b80a0b613c6d2e4bd762c26617f880470852377a21daf2411e"
+    },
+    "portfolio-analytics": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/portfolio-analytics/SKILL.md",
+      "computedHash": "aa0ac17a69781d885a5d6942641000a6bb27f60dea515ec24f4bb7aacf2e3ad2"
+    },
+    "position-sizing": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/position-sizing/SKILL.md",
+      "computedHash": "8eaaf56ee319a5cb864c27d7d7f361a206e0ccc54201c77e811e7fb9e8883d33"
+    },
+    "pumpfun-mechanics": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/pumpfun-mechanics/SKILL.md",
+      "computedHash": "92d681c5f416ce35b4313738552d949312c62ea3a22d00ec13dda1326b6f888c"
+    },
+    "raptor-dex": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/raptor-dex/SKILL.md",
+      "computedHash": "3bb05d124ea3051ab371f1c0fa934e75e73c3b83c2146c9b57970ac2d9b32851"
+    },
+    "regime-detection": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/regime-detection/SKILL.md",
+      "computedHash": "dcadd76b2366ef9d222bc54c0e347456d3f5527b7180eea261f51772aa6e866f"
+    },
+    "regulatory-reporting": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/regulatory-reporting/SKILL.md",
+      "computedHash": "3658c26735da54d22da2a6aaaf4245421ec0292ef3574fe933d82da8b9ef4beb"
+    },
+    "risk-management": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/risk-management/SKILL.md",
+      "computedHash": "420a1d9c24785b6d81f9d19f29e3ce7ef3b1241cd94f729470aa799352563abe"
+    },
+    "rl-execution": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/rl-execution/SKILL.md",
+      "computedHash": "a5ce29a34b3ed4839e40ce448ad042a19a7aec1e9e2320e411d6ae541ff7c3f8"
+    },
+    "sentiment-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/sentiment-analysis/SKILL.md",
+      "computedHash": "2b4194bb281744f8de47825e87dfd6fd5a615f150d1c219d415db4d76c3d6827"
+    },
+    "shredstream": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/shredstream/SKILL.md",
+      "computedHash": "194e56c5d3628ee704b03c43720832830d13b7a4f79697d80d7bd9a78aadba7d"
+    },
+    "signal-classification": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/signal-classification/SKILL.md",
+      "computedHash": "53d9ebaa73f61db40e1b9907acb3457d0e60fae7ecbf398b5bb793b469d26ad2"
+    },
+    "slippage-modeling": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/slippage-modeling/SKILL.md",
+      "computedHash": "d07ecc56fa1e2db746e0cdc8c18e4cd1a4a9c484df19fc6b3d892b94acc1d731"
+    },
+    "solana-rpc": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/solana-rpc/SKILL.md",
+      "computedHash": "5ed4ff8d5a64847f4a5818b38e82538bea87c715edc60ba5d8611e01df31b80e"
+    },
+    "solana-tx-building": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/solana-tx-building/SKILL.md",
+      "computedHash": "9540f4642be6dbe37620b0ba3f4bea96d7087bfc479f778ac98cb9a714217cf0"
+    },
+    "solanatracker-api": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/solanatracker-api/SKILL.md",
+      "computedHash": "c4db701511bc6f5e6e55a91cca2b72ce80c0c1008bf5c33709ff72e0724e31d3"
+    },
+    "strategy-framework": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/strategy-framework/SKILL.md",
+      "computedHash": "b2cafe97b9a7fa7c9f06f1bc871253faf6f10903c797cb26945fb8413f8614dc"
+    },
+    "sybil-detection": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/sybil-detection/SKILL.md",
+      "computedHash": "ab9c99c270e6deb807d2782923c99176d8870d3742a38dc770bc2923288650af"
+    },
+    "ta-lib": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ta-lib/SKILL.md",
+      "computedHash": "cd16a1ed1dda7bed71528881f0048ea3a883dd9fd5d0a71402546e52fa95482c"
+    },
+    "tax-liability-tracking": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tax-liability-tracking/SKILL.md",
+      "computedHash": "60170ed6c7b44a25111dedd0f8ebf02abc2fa977a6381bef0a781badf8fcd0d3"
+    },
+    "tax-loss-harvesting": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tax-loss-harvesting/SKILL.md",
+      "computedHash": "e9945dfbe3a9619e64f5e418b31d0a8cdd4befde11a97c9f51c5dc58e61113e9"
+    },
+    "token-economics": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/token-economics/SKILL.md",
+      "computedHash": "097707c53763f0d8dce5ce4570e1d4c14e1949171f9266b6aac20e7a22488ecf"
+    },
+    "token-holder-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/token-holder-analysis/SKILL.md",
+      "computedHash": "77d731365e94322abda2fbaf3cd577f0e44ab6276c7e0b86a9731d81469b3c28"
+    },
+    "trade-accounting": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/trade-accounting/SKILL.md",
+      "computedHash": "a09ec48874384ae80e806f72a969899cb1f1d576ff3a75fa9df664fbe6cbcdf6"
+    },
+    "trade-journal": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/trade-journal/SKILL.md",
+      "computedHash": "465fa2b765e88b6d331deda186ecb3997823b0bf332564f582a76be73efefffb"
+    },
+    "trading-visualization": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/trading-visualization/SKILL.md",
+      "computedHash": "7705ab2ef76d0608c81e666e8ef6bb3de718a9285f5afdcbe42c0df283bba70a"
+    },
+    "vectorbt": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/vectorbt/SKILL.md",
+      "computedHash": "5e0a99cd7fb5a45c01e054985dd60ec550e8969edd8ee00a4b191ce61849fd2f"
+    },
+    "volatility-modeling": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/volatility-modeling/SKILL.md",
+      "computedHash": "5e39c5be6d14c99d9b9d321043b518f0ebfa1eb7d164c725b80c7e2746ae4d85"
+    },
+    "walk-forward-validation": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/walk-forward-validation/SKILL.md",
+      "computedHash": "e6df4e5f99dff1a626f26398bfe3831703a0ea23680ad6d4f46503af2cdc8217"
+    },
+    "wallet-profiling": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/wallet-profiling/SKILL.md",
+      "computedHash": "932a57857984e9f0bc06b00afb69a432d2c71f881c4781ad23a2005683838d6f"
+    },
+    "wash-sale-detection": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/wash-sale-detection/SKILL.md",
+      "computedHash": "a1268806f4d15d4560acef6fef945383fb1fba2003c5ef34ac291924581737db"
+    },
+    "whale-tracking": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/whale-tracking/SKILL.md",
+      "computedHash": "c0f0ddfe20a3d226adcb89cc399ff0c12089f8cfd8b65389e7f859ad4cd89ec2"
+    },
+    "yellowstone-grpc": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/yellowstone-grpc/SKILL.md",
+      "computedHash": "ef20304a6f140e8276721b28fbff24da8faf6a95ee0cb38cc0102f3d700e9884"
+    },
+    "yield-analysis": {
+      "source": "agiprolabs/claude-trading-skills",
+      "sourceType": "github",
+      "skillPath": "skills/yield-analysis/SKILL.md",
+      "computedHash": "a267658e4d428c990b60baac55624e2e99aac2851cd8232f740a6aeeb56511b0"
+    }
+  }
+}
