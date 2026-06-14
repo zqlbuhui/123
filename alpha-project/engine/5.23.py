@@ -27,103 +27,50 @@ from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+# ── 引入新模块 ──
+from config import Config as _NewConfig, logger as _module_logger, setup_logging
+from utils import (
+    extract_json_from_llm as _extract_json_from_llm,
+    clean_expression_prefix as _clean_expression_prefix,
+    clean_expressions_batch as _clean_expressions_batch,
+    build_blacklist_warning as _build_blacklist_warning,
+    safe_literal_eval as _safe_literal_eval,
+    load_history_set as _load_history_set,
+    make_task as _make_task,
+    apply_ts_fix_loop as _apply_ts_fix_loop,
+    passes_risk_checks as _passes_risk_checks,
+    safe_format as _safe_format,
+)
+from validator import (
+    ValidationResult as _ValidationResult,
+    ASTNode as _ASTNode,
+    LiteralNode as _LiteralNode,
+    FieldRefNode as _FieldRefNode,
+    FuncCallNode as _FuncCallNode,
+    Token as _Token,
+    TokenObj as _TokenObj,
+    FastExprLexer as _FastExprLexer,
+    FastExprParser as _FastExprParser,
+    AlphaStaticValidator as _AlphaStaticValidator,
+    preprocess_llm_expression as _preprocess_llm_expression,
+    KNOWN_OPS as _KNOWN_OPS_NEW,
+    expression_fingerprint as _expression_fingerprint,
+    expressions_too_similar as _expressions_too_similar,
+    infer_field_dimension as _infer_field_dimension,
+)
+from scoring import (
+    CompositeScore as _CompositeScore,
+    compute_composite_score as _compute_composite_score,
+    composite_gate as _composite_gate,
+    _sigmoid_normalize as _sigmoid_normalize,
+)
+
 _shutdown_event = threading.Event()  # 线程安全的关闭信号
 
 # ==========================================
-# 全局配置 —— 自适应阈值 + 扩展参数空间
+# 全局配置 —— 从 config.py 模块导入
 # ==========================================
-class Config:
-    WQ_EMAIL = os.environ.get("WQ_EMAIL", "3135988588@qq.com")
-    WQ_PASSWORD = os.environ.get("WQ_PASSWORD", "159357258QLYY*")
-    DATASETID = "analyst4"
-    BATCH_SIZE = 3
-    SHARPE_S1_PASS = 0.06             # analyst4 截面信号偏弱，放低门槛给 Tune 留素材
-    SHARPE_S2_PASS = 0.50
-    SHARPE_FISSION = -0.8
-    SHARPE_FINAL = 0.85
-    MAX_S1_ATTEMPTS = 1200            # 1000→1200
-    MAX_CONSECUTIVE_EMPTY = 8         # 5→8 容忍更多空代
-
-    MAX_TURNOVER = 0.5
-    MIN_MARGIN = 0.0001
-    MIN_FITNESS = 0.1
-
-    UNIVERSES = ["TOP200", "TOP500", "TOP1000", "TOP3000"]
-    NEUTRALIZATIONS = ["SUBINDUSTRY", "INDUSTRY", "SECTOR", "MARKET", "NONE"]  # 分析师数据必须行业内比较
-    SWEEP_UNIVERSES = ["TOP500", "TOP1000", "TOP3000"]
-    SWEEP_NEUTS = ["SUBINDUSTRY", "INDUSTRY", "SECTOR"]  # 优先行业中性化
-    SWEEP_DECAYS = [10, 20, 50, 80]       # 分析师数据换手高，去掉低 decay
-    DECAYS_S1 = [4, 10, 20]              # 分析师预期换手高，初始就去掉0和1上时序平滑
-    DECAYS_S2_S3 = [10, 20, 50, 80]      # 进阶阶段用更长平滑
-    DELAYS = [0, 1]
-
-    OOS_CHECK_ENABLED = True
-    OOS_SAMPLE_YEARS = 2
-    OOS_STRICT_MODE = True               # 启用严格模式：OOS 数据不可用时不放行
-    OOS_MAX_RETRY_ATTEMPTS = 10          # 延长缓存寿命
-
-    # 新增：自适应阈值系统
-    ADAPTIVE_THRESHOLD = True          # 开启自适应阈值
-    TARGET_DISCOVERY_RATE = 0.05       # 目标每代发现率 5%
-    THRESHOLD_ADJUST_STEP = 0.02       # 每次调整步长
-    THRESHOLD_ADJUST_INTERVAL = 10     # 每 10 代调整一次
-    SHARPE_FINAL_MIN = 0.70            # FINAL 阈值下限
-    SHARPE_FINAL_MAX = 1.10            # FINAL 阈值上限
-
-    # 新增：相关性多样性
-    CORR_DIVERSITY_WEIGHT = 0.3        # 多样性权重
-    MAX_SAME_STRUCTURE = 5             # 同结构指纹上限
-
-    # 新增：多周期参数
-    MULTI_HORIZON_ENABLED = True
-    HORIZON_PAIRS = [(10, 20), (20, 60), (60, 120), (10, 120)]  # 短+长周期配对
-
-    # 新增：可配置截断值 (小贴士14: Truncation <= 0.1 适用于大多数情况)
-    TRUNCATIONS = [0.05, 0.08, 0.10]
-    DEFAULT_TRUNCATION = 0.08
-
-    # 新增：Tune 模式 —— 遵循 BRAIN 小贴士16/6 的参数调优方法论
-    TUNE_TARGET_MIN_SHARPE = 0.50      # 调优目标：最低 Sharpe（有信号但不够好）
-    TUNE_TARGET_MAX_FITNESS = 0.60     # 调优目标：最高 Fitness（fit 值不好）
-    TUNE_TARGET_MAX_TURNOVER = 0.60    # 调优目标：最高换手率（换手太高需要降）
-    TUNE_MAX_TESTS_PER_ALPHA = 25      # 每个 alpha 最多测试组合数
-    TUNE_TOP_N = 50                    # 从漏斗中取前 N 个候选调优
-    TUNE_DECAY_STEP = [4, 10, 20]      # Decay 递增阶梯（仅在换手率高时用）
-    TUNE_NEUT_LADDER = ["INDUSTRY", "SUBINDUSTRY", "SECTOR"]  # 分析师数据优先行业中性化
-
-    # LLM 配置
-    LLM_API_KEY = os.environ.get("LLM_API_KEY", "tp-c4c9o27duqvhp0vv578qhkedrevfdggd4n5ogol4tcrjj0sb")
-    LLM_API_URL = os.environ.get("LLM_API_URL", "https://token-plan-cn.xiaomimimo.com/anthropic")
-    LLM_MODEL = os.environ.get("LLM_MODEL", "mimo-v2.5-pro")
-    LLM_ENABLED = os.environ.get("LLM_ENABLED", "true").lower() == "true"
-    LLM_BATCH_SIZE = int(os.environ.get("LLM_BATCH_SIZE", "15"))  # 每代 LLM 生成数量
-    LLM_FEEDBACK_ROUNDS = int(os.environ.get("LLM_FEEDBACK_ROUNDS", "5"))  # 反馈历史代数
-    LLM_CONVERSATION_MEMORY = int(os.environ.get("LLM_CONVERSATION_MEMORY", "3"))  # 多轮对话记忆
-
-    # ── 复合评分系统（借鉴 AIAC 2.0 multi-dimensional scoring）──
-    COMPOSITE_SCORING_ENABLED = True
-    # 评分维度权重（总和为 1.0）
-    SCORE_WEIGHT_SHARPE = 0.50        # Sharpe 是最重要的信号
-    SCORE_WEIGHT_FITNESS = 0.20       # Fitness 代表因子稳定性
-    SCORE_WEIGHT_TURNOVER = 0.15      # 换手率惩罚（换手越高扣分越多）
-    SCORE_WEIGHT_SUBUNIV = 0.10       # Sub-universe Sharpe（信号在不同市值段的普适性）
-    SCORE_WEIGHT_SELFCORR = 0.05      # 自相关惩罚（自相关越高越像数据泄露）
-    # 硬门控阈值（任一不通过直接淘汰）
-    COMPOSITE_SHARPE_HARD_MIN = 0.0    # Sharpe 绝对底线
-    COMPOSITE_FITNESS_HARD_MIN = 0.05  # Fitness 绝对底线
-    COMPOSITE_TURNOVER_HARD_MAX = 0.8  # 换手率绝对上限
-    # Per-delay 差异化阈值（BRAIN 平台 delay=0 比 delay=1 要求更严）
-    DELAY0_SHARPE_TARGET = 2.0         # delay=0: BRAIN 要求 Sharpe >= 2.0
-    DELAY0_FITNESS_TARGET = 1.3        # delay=0: 更高的 Fitness 要求
-    DELAY1_SHARPE_TARGET = 1.25        # delay=1: 标准门槛
-    DELAY1_FITNESS_TARGET = 1.0        # delay=1: 标准 Fitness
-
-    # ── 预模拟过滤器（在发送 API 前规则过滤，节省配额）──
-    PRESIM_FILTER_ENABLED = True
-    PRESIM_MAX_DEPTH = 6               # 嵌套深度超过此值直接拒绝
-    PRESIM_MIN_FIELD_DIVERSITY = True  # 要求至少 2 个不同字段类别
-    PRESIM_TRAP_CHECK = True           # 负面知识库陷阱检查
-    PRESIM_BLACKLIST_CHECK = True      # 字段黑名单检查（冗余但快速）
+Config = _NewConfig  # 使用新模块的 Config（含所有配置项 + 魔法数字）
 
 
 # ==========================================
@@ -4420,10 +4367,33 @@ def filter_and_fission(results, pass_threshold, fission_threshold):
 
 
 # ==========================================
-# 3.5 复合评分系统 —— 多维度 Alpha 质量评估（借鉴 AIAC 2.0 alpha_scoring）
+# 3.5 复合评分系统 —— 从 scoring.py 模块导入
 # ==========================================
-@dataclass
-class CompositeScore:
+# CompositeScore, compute_composite_score, composite_gate, _sigmoid_normalize
+# 已在文件顶部从 scoring.py 导入，旧代码已删除
+
+
+class CompositeScore(_CompositeScore):
+    """继承 scoring.py 的 CompositeScore，保持向后兼容。"""
+    pass
+
+
+def compute_composite_score(r: dict, delay: int = 1):
+    """委托给 scoring.py 模块。"""
+    return _compute_composite_score(r, delay)
+
+
+def _sigmoid_normalize(value: float, target: float, steepness: float = 3.0) -> float:
+    """委托给 scoring.py 模块。"""
+    return _sigmoid_normalize(value, target, steepness)
+
+
+def composite_gate(r: dict, min_grade: str = 'C', delay: int = 1):
+    """委托给 scoring.py 模块。"""
+    return _composite_gate(r, min_grade, delay)
+
+
+class _CompositeScore_PLACEHOLDER:
     """多维度 Alpha 质量评分结果。"""
     total: float = 0.0           # 加权总分 (0-1, 越高越好)
     sharpe_score: float = 0.0    # Sharpe 维度得分
