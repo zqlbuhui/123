@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+{% block title %}高级技术{% endblock %}
+
+{% block head %}
+<style>
+    .tech-card { transition: all 0.3s; border-left: 4px solid; }
+    .tech-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .tech-card.active { border-left-color: #198754; }
+    .tech-card.inactive { border-left-color: #6c757d; opacity: 0.7; }
+    .bandit-arm { display: inline-block; padding: 4px 12px; margin: 2px; border-radius: 16px;
+                  font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+    .bandit-arm:hover { transform: scale(1.05); }
+    .result-box { background: #1e1e1e; color: #d4d4d4; font-family: monospace;
+                  font-size: 13px; padding: 12px; border-radius: 4px;
+                  max-height: 300px; overflow-y: auto; white-space: pre-wrap; }
+    .similarity-bar { height: 8px; border-radius: 4px; transition: width 0.3s; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-cpu"></i> 高级技术（借鉴 worldquant-manager）</h2>
+
+    <!-- 技术总览卡片 -->
+    <div class="row g-3 mb-4" id="techOverview">
+        <div class="col-md-4 col-sm-6">
+            <div class="card tech-card active">
+                <div class="card-body">
+                    <h6><i class="bi bi-braces text-primary"></i> 占位符模板生成</h6>
+                    <p class="small text-muted mb-1">LLM 用占位符生成，系统替换真实字段</p>
+                    <span class="badge bg-success">已启用</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-sm-6">
+            <div class="card tech-card active">
+                <div class="card-body">
+                    <h6><i class="bi bi-arrows-move text-warning"></i> 横向移动</h6>
+                    <p class="small text-muted mb-1">好 Alpha 的参数/算子/包装/中性化扩展</p>
+                    <span class="badge bg-success">已启用</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-sm-6">
+            <div class="card tech-card active">
+                <div class="card-body">
+                    <h6><i class="bi bi-fingerprint text-info"></i> 模板相似度检测</h6>
+                    <p class="small text-muted mb-1">4维加权检测，避免重复模拟</p>
+                    <span class="badge bg-success">已启用</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-sm-6">
+            <div class="card tech-card active">
+                <div class="card-body">
+                    <h6><i class="bi bi-dice-5 text-danger"></i> Thompson Sampling</h6>
+                    <p class="small text-muted mb-1">贝叶斯选择替代 UCB</p>
+                    <span class="badge bg-success">已启用</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 col-sm-6">
+            <div class="card tech-card active">
+                <div class="card-body">
+                    <h6><i class="bi bi-book text-success"></i> 错误知识持久化</h6>
+                    <p class="small text-muted mb-1">错误分类+自动修复，系统越跑越聪明</p>
+                    <span class="badge bg-success">已启用</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左侧：工具面板 -->
+        <div class="col-lg-8">
+            <!-- 占位符生成 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-braces"></i> 占位符模板生成</div>
+                <div class="card-body">
+                    <p class="small text-muted">LLM 生成含 <code>DATA_FIELD_1</code>, <code>DATA_FIELD_2</code> 占位符的表达式，系统自动替换为真实字段。</p>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">占位符表达式</label>
+                            <textarea class="form-control" id="placeholderInput" rows="3"
+                                      placeholder="rank(ts_delta(DATA_FIELD_1, 20))">rank(ts_delta(DATA_FIELD_1, 20))</textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">替换结果</label>
+                            <div class="result-box" id="placeholderOutput" style="min-height:80px">
+                                点击"替换"生成变体
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex gap-2">
+                        <button class="btn btn-primary btn-sm" onclick="replacePlaceholder('random')">
+                            <i class="bi bi-shuffle"></i> 随机替换
+                        </button>
+                        <button class="btn btn-success btn-sm" onclick="replacePlaceholder('category_match')">
+                            <i class="bi bi-tags"></i> 类别匹配替换
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 横向移动 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-arrows-move"></i> 横向移动</div>
+                <div class="card-body">
+                    <p class="small text-muted">输入一个好 Alpha 表达式，自动生成参数变体/算子替换/包装叠加/中性化扫描。</p>
+                    <div class="mb-3">
+                        <label class="form-label">原始表达式</label>
+                        <input type="text" class="form-control" id="lateralInput"
+                               placeholder="rank(ts_delta(anl4_eps_diluted_net, 20))"
+                               value="rank(ts_delta(anl4_eps_diluted_net, 20))">
+                    </div>
+                    <button class="btn btn-warning btn-sm" onclick="runLateralMovement()">
+                        <i class="bi bi-arrows-expand"></i> 生成横向变体
+                    </button>
+                    <div class="mt-3" id="lateralOutput">
+                        <p class="text-muted">点击按钮生成变体</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 相似度检测 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-fingerprint"></i> 模板相似度检测</div>
+                <div class="card-body">
+                    <p class="small text-muted">检查表达式是否与已有 Alpha 重复（4维加权：字符串40% + 算子30% + 字段20% + 结构10%）。</p>
+                    <div class="mb-3">
+                        <label class="form-label">待检查表达式</label>
+                        <input type="text" class="form-control" id="similarityInput"
+                               placeholder="输入表达式检查是否重复">
+                    </div>
+                    <button class="btn btn-info btn-sm" onclick="checkSimilarity()">
+                        <i class="bi bi-search"></i> 检查相似度
+                    </button>
+                    <div class="mt-3" id="similarityOutput">
+                        <p class="text-muted">点击按钮检查</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：Thompson Sampling + 错误知识库 -->
+        <div class="col-lg-4">
+            <!-- Thompson Sampling -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-dice-5"></i> Thompson Sampling</div>
+                <div class="card-body">
+                    <h6>模板类别</h6>
+                    <div id="templateBandit" class="mb-3">
+                        <span class="text-muted">加载中...</span>
+                    </div>
+                    <h6>字段类别</h6>
+                    <div id="fieldBandit" class="mb-3">
+                        <span class="text-muted">加载中...</span>
+                    </div>
+                    <button class="btn btn-outline-primary btn-sm" onclick="loadBanditStats()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                    </button>
+                    <button class="btn btn-outline-success btn-sm" onclick="banditSelect()">
+                        <i class="bi bi-dice-5"></i> 采样选择
+                    </button>
+                    <div class="mt-2" id="banditSelection"></div>
+                </div>
+            </div>
+
+            <!-- 错误知识库 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-book"></i> 错误知识库</div>
+                <div class="card-body" id="errorKbStats">
+                    <span class="text-muted">加载中...</span>
+                </div>
+            </div>
+
+            <!-- 技术说明 -->
+            <div class="card">
+                <div class="card-header"><i class="bi bi-info-circle"></i> 技术来源</div>
+                <div class="card-body small">
+                    <p>本页面的 5 个技术均借鉴自开源项目
+                    <a href="https://github.com" target="_blank">worldquant-manager</a>
+                    的 <code>generation_two</code> 模块。</p>
+                    <ul class="mb-0">
+                        <li><strong>占位符生成</strong> — template_generator.py</li>
+                        <li><strong>横向移动</strong> — adaptive_alpha_miner.py</li>
+                        <li><strong>相似度检测</strong> — template_similarity.py</li>
+                        <li><strong>Thompson Sampling</strong> — advanced_bandits.py</li>
+                        <li><strong>错误知识库</strong> — template_validator.py</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── 占位符替换 ──────────────────────────────────────────────
+async function replacePlaceholder(strategy) {
+    const expr = document.getElementById('placeholderInput').value.trim();
+    if (!expr) { showToast('请输入占位符表达式', 'warning'); return; }
+
+    const resp = await apiFetch('/api/techniques/placeholder/replace', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expression: expr, strategy }),
+    });
+    const data = await resp.json();
+
+    const output = document.getElementById('placeholderOutput');
+    output.innerHTML = data.variants.map((v, i) =>
+        `<div class="mb-1"><span class="text-info">${i+1}.</span> ${v}</div>`
+    ).join('');
+    showToast(`生成 ${data.count} 个变体`, 'success');
+}
+
+// ── 横向移动 ────────────────────────────────────────────────
+async function runLateralMovement() {
+    const expr = document.getElementById('lateralInput').value.trim();
+    if (!expr) { showToast('请输入表达式', 'warning'); return; }
+
+    const resp = await apiFetch('/api/techniques/lateral-movement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expression: expr }),
+    });
+    const data = await resp.json();
+
+    const output = document.getElementById('lateralOutput');
+    if (!data.variants?.length) {
+        output.innerHTML = '<p class="text-muted">未生成变体</p>';
+        return;
+    }
+
+    // 按类型分组
+    const groups = {};
+    data.variants.forEach(v => {
+        const type = v.variant_type.split('_')[0];
+        if (!groups[type]) groups[type] = [];
+        groups[type].push(v);
+    });
+
+    const typeLabels = {
+        param: '📐 参数变体', op: '🔄 算子替换', wrap: '📦 包装叠加', add: '⚖️ 中性化扫描'
+    };
+
+    output.innerHTML = `
+        <div class="mb-2"><strong>共 ${data.count} 个变体</strong></div>
+        ${Object.entries(groups).map(([type, variants]) => `
+            <div class="mb-3">
+                <h6>${typeLabels[type] || type} (${variants.length})</h6>
+                ${variants.slice(0, 8).map(v => `
+                    <div class="d-flex align-items-start mb-1">
+                        <code class="small flex-grow-1">${v.expression.substring(0, 80)}${v.expression.length > 80 ? '...' : ''}</code>
+                        <span class="badge bg-secondary ms-2">${v.variant_type}</span>
+                    </div>
+                `).join('')}
+                ${variants.length > 8 ? `<div class="text-muted small">...还有 ${variants.length - 8} 个</div>` : ''}
+            </div>
+        `).join('')}
+    `;
+    showToast(`生成 ${data.count} 个横向变体`, 'success');
+}
+
+// ── 相似度检测 ──────────────────────────────────────────────
+async function checkSimilarity() {
+    const expr = document.getElementById('similarityInput').value.trim();
+    if (!expr) { showToast('请输入表达式', 'warning'); return; }
+
+    const resp = await apiFetch('/api/techniques/similarity/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expression: expr }),
+    });
+    const data = await resp.json();
+
+    const output = document.getElementById('similarityOutput');
+    const simPercent = (data.similarity * 100).toFixed(1);
+    const barColor = data.is_duplicate ? 'bg-danger' : (data.similarity > 0.5 ? 'bg-warning' : 'bg-success');
+
+    output.innerHTML = `
+        <div class="mb-2">
+            <strong>相似度: ${simPercent}%</strong>
+            <span class="badge ${data.is_duplicate ? 'bg-danger' : 'bg-success'} ms-2">
+                ${data.is_duplicate ? '重复' : '唯一'}
+            </span>
+        </div>
+        <div class="progress mb-2" style="height:8px">
+            <div class="progress-bar ${barColor}" style="width:${simPercent}%"></div>
+        </div>
+        <div class="small text-muted">阈值: ${(data.threshold * 100).toFixed(0)}%</div>
+        ${data.best_match ? `<div class="mt-2 small"><strong>最相似:</strong> <code>${data.best_match}</code></div>` : ''}
+    `;
+}
+
+// ── Thompson Sampling ───────────────────────────────────────
+async function loadBanditStats() {
+    const data = await apiFetch('/api/techniques/bandit/stats').then(r => r.json());
+
+    if (data.template) {
+        document.getElementById('templateBandit').innerHTML = renderBanditArms(data.template);
+    }
+    if (data.field) {
+        document.getElementById('fieldBandit').innerHTML = renderBanditArms(data.field);
+    }
+}
+
+function renderBanditArms(stats) {
+    return Object.entries(stats).map(([arm, s]) => {
+        const hue = s.mean * 120; // 0=red, 60=yellow, 120=green
+        return `<span class="bandit-arm" style="background:hsla(${hue},70%,50%,0.2);border:1px solid hsl(${hue},70%,50%)"
+                      title="均值:${s.mean} 采样:${s.count} α:${s.alpha} β:${s.beta}">
+            ${arm} <small>(${s.mean.toFixed(2)})</small>
+        </span>`;
+    }).join('');
+}
+
+async function banditSelect() {
+    const resp = await apiFetch('/api/techniques/bandit/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'template', n: 3 }),
+    });
+    const data = await resp.json();
+
+    document.getElementById('banditSelection').innerHTML = `
+        <div class="mt-2">
+            <strong>本次采样:</strong>
+            ${data.selected.map(a => `<span class="badge bg-primary ms-1">${a}</span>`).join('')}
+        </div>
+    `;
+    showToast(`采样选择: ${data.selected.join(', ')}`, 'info');
+}
+
+// ── 错误知识库 ──────────────────────────────────────────────
+async function loadErrorKbStats() {
+    const data = await apiFetch('/api/techniques/error-kb/stats').then(r => r.json());
+    const container = document.getElementById('errorKbStats');
+
+    container.innerHTML = `
+        <div class="row g-2 mb-3">
+            <div class="col-6">
+                <div class="text-center">
+                    <div style="font-size:1.5rem;font-weight:700">${data.total_patterns || 0}</div>
+                    <div class="small text-muted">已学习模式</div>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="text-center">
+                    <div style="font-size:1.5rem;font-weight:700">${data.total_fixes || 0}</div>
+                    <div class="small text-muted">成功修复</div>
+                </div>
+            </div>
+        </div>
+        ${(data.by_type || []).length ? `
+        <div class="small">
+            ${data.by_type.map(t => `
+                <div class="d-flex justify-content-between border-bottom py-1">
+                    <span>${t.type}</span>
+                    <span><span class="badge bg-secondary">${t.count}</span> <span class="badge bg-success">${t.fixes || 0} 修复</span></span>
+                </div>
+            `).join('')}
+        </div>
+        ` : '<p class="text-muted small mb-0">暂无已学习的错误模式（运行引擎后自动积累）</p>'}
+    `;
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadBanditStats();
+    loadErrorKbStats();
+});
+</script>
+{% endblock %}

@@ -2397,6 +2397,322 @@ def _generate_expressions_from_hypothesis(hypothesis):
     return expressions
 
 
+# ═══════════════════════════════════════════════════════════════
+# 第七部分：高级技术（借鉴 worldquant-manager）
+# ═══════════════════════════════════════════════════════════════
+
+# 初始化高级技术模块
+sys.path.insert(0, os.path.join(BASE_DIR, '..', 'engine'))
+try:
+    from advanced_techniques import (
+        PlaceholderGenerator, LateralMovement, TemplateSimilarityChecker,
+        ThompsonSamplingBandit, HierarchicalBandit, ErrorKnowledgeBase,
+        create_placeholder_generator, create_error_kb
+    )
+    _placeholder_gen = create_placeholder_generator(FIELDS_CACHE_PATH)
+    _lateral_movement = LateralMovement()
+    _similarity_checker = TemplateSimilarityChecker(threshold=0.75)
+    _error_kb = create_error_kb(DB_PATH)
+
+    # Thompson Sampling bandits
+    _template_bandit = ThompsonSamplingBandit(
+        ['momentum', 'reversal', 'dispersion', 'correlation', 'fundamental', 'conditional', 'nonlinear'])
+    _field_bandit = ThompsonSamplingBandit(
+        ['earnings_estimate', 'sales_estimate', 'cashflow_estimate',
+         'analyst_rating', 'estimate_dispersion', 'actual_vs_estimate', 'price'])
+    _hierarchical_bandit = HierarchicalBandit()
+except ImportError:
+    _placeholder_gen = None
+    _lateral_movement = None
+    _similarity_checker = None
+    _error_kb = None
+    _template_bandit = None
+    _field_bandit = None
+    _hierarchical_bandit = None
+
+
+@app.route("/techniques")
+@login_required
+def techniques_page():
+    """高级技术面板"""
+    return render_template("techniques.html")
+
+
+@app.route("/api/techniques/placeholder/generate", methods=["POST"])
+@login_required
+def api_placeholder_generate():
+    """占位符模板生成"""
+    if not _placeholder_gen:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    n_fields = min(int(data.get("n_fields", 2)), 5)
+    prompt = _placeholder_gen.get_placeholder_prompt(n_fields)
+
+    # 生成示例占位符表达式
+    examples = [
+        f"rank(ts_delta(DATA_FIELD_1, 20))",
+        f"group_neutralize(rank(DATA_FIELD_1), SUBINDUSTRY)",
+        f"divide(DATA_FIELD_1, add(DATA_FIELD_2, 0.001))",
+        f"ts_rank(ts_delta(DATA_FIELD_1, 10), 60)",
+        f"negate(ts_zscore(DATA_FIELD_1, 20))",
+    ]
+
+    return jsonify({
+        'prompt': prompt,
+        'examples': examples,
+        'field_count': len(_placeholder_gen.fields),
+        'categories': {k: len(v) for k, v in _placeholder_gen.field_categories.items()},
+    })
+
+
+@app.route("/api/techniques/placeholder/replace", methods=["POST"])
+@login_required
+def api_placeholder_replace():
+    """替换占位符为真实字段"""
+    if not _placeholder_gen:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    expression = data.get("expression", "")
+    strategy = data.get("strategy", "category_match")
+
+    if not expression:
+        return jsonify({"error": "表达式不能为空"}), 400
+
+    variants = _placeholder_gen.replace_placeholders(expression, strategy)
+    return jsonify({'variants': variants, 'count': len(variants)})
+
+
+@app.route("/api/techniques/lateral-movement", methods=["POST"])
+@login_required
+def api_lateral_movement():
+    """横向移动 — 为好 Alpha 生成变体"""
+    if not _lateral_movement:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    expression = data.get("expression", "")
+    max_variants = min(int(data.get("max_variants", 20)), 50)
+
+    if not expression:
+        return jsonify({"error": "表达式不能为空"}), 400
+
+    variants = _lateral_movement.generate_variants(expression, max_variants=max_variants)
+    return jsonify({
+        'original': expression,
+        'variants': variants,
+        'count': len(variants),
+        'types': list(set(v['variant_type'].split('_')[0] for v in variants)),
+    })
+
+
+@app.route("/api/techniques/similarity/check", methods=["POST"])
+@login_required
+def api_similarity_check():
+    """检查表达式相似度"""
+    if not _similarity_checker:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    expression = data.get("expression", "")
+
+    if not expression:
+        return jsonify({"error": "表达式不能为空"}), 400
+
+    # 与数据库中的表达式比较
+    existing = query(
+        "SELECT expression FROM alphas WHERE expression IS NOT NULL ORDER BY created_at DESC LIMIT 200"
+    )
+    existing_exprs = [r['expression'] for r in existing]
+
+    is_dup, similarity, best_match = _similarity_checker.is_duplicate(expression, existing_exprs)
+
+    return jsonify({
+        'expression': expression,
+        'is_duplicate': is_dup,
+        'similarity': round(similarity, 4),
+        'best_match': best_match[:100] if best_match else '',
+        'threshold': _similarity_checker.threshold,
+    })
+
+
+@app.route("/api/techniques/similarity/batch", methods=["POST"])
+@login_required
+def api_similarity_batch():
+    """批量去重检查"""
+    if not _similarity_checker:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    expressions = data.get("expressions", [])
+
+    existing = query(
+        "SELECT expression FROM alphas WHERE expression IS NOT NULL"
+    )
+    existing_exprs = [r['expression'] for r in existing]
+
+    results = []
+    seen = []
+    for expr in expressions:
+        is_dup, sim, match = _similarity_checker.is_duplicate(expr, existing_exprs + seen)
+        results.append({
+            'expression': expr,
+            'is_duplicate': is_dup,
+            'similarity': round(sim, 4),
+            'best_match': match[:60] if match else '',
+        })
+        if not is_dup:
+            seen.append(expr)
+
+    dup_count = sum(1 for r in results if r['is_duplicate'])
+    return jsonify({
+        'total': len(expressions),
+        'duplicates': dup_count,
+        'unique': len(expressions) - dup_count,
+        'results': results,
+    })
+
+
+@app.route("/api/techniques/bandit/stats")
+@login_required
+def api_bandit_stats():
+    """Thompson Sampling 统计"""
+    stats = {}
+    if _template_bandit:
+        stats['template'] = _template_bandit.get_stats()
+    if _field_bandit:
+        stats['field'] = _field_bandit.get_stats()
+    if _hierarchical_bandit:
+        stats['hierarchical'] = _hierarchical_bandit.to_dict()
+    return jsonify(stats)
+
+
+@app.route("/api/techniques/bandit/select", methods=["POST"])
+@login_required
+def api_bandit_select():
+    """Thompson Sampling 选择"""
+    data = request.get_json()
+    bandit_type = data.get("type", "template")
+    n = min(int(data.get("n", 3)), 7)
+
+    bandit = _template_bandit if bandit_type == 'template' else _field_bandit
+    if not bandit:
+        return jsonify({"error": "bandit 未初始化"}), 500
+
+    selected = bandit.select(n)
+    stats = bandit.get_stats()
+    return jsonify({
+        'selected': selected,
+        'stats': {arm: stats[arm] for arm in selected},
+    })
+
+
+@app.route("/api/techniques/bandit/update", methods=["POST"])
+@login_required
+def api_bandit_update():
+    """更新 Thompson Sampling 奖励"""
+    data = request.get_json()
+    bandit_type = data.get("type", "template")
+    arm = data.get("arm", "")
+    reward = float(data.get("reward", 0))
+
+    bandit = _template_bandit if bandit_type == 'template' else _field_bandit
+    if not bandit or arm not in bandit.arms:
+        return jsonify({"error": "无效的臂"}), 400
+
+    bandit.update(arm, reward)
+    return jsonify({"ok": True, "arm": arm, "reward": reward})
+
+
+@app.route("/api/techniques/error-kb/stats")
+@login_required
+def api_error_kb_stats():
+    """错误知识库统计"""
+    if not _error_kb:
+        return jsonify({"error": "模块未加载"}), 500
+    return jsonify(_error_kb.get_stats())
+
+
+@app.route("/api/techniques/error-kb/check", methods=["POST"])
+@login_required
+def api_error_kb_check():
+    """查询错误修复方案"""
+    if not _error_kb:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    expression = data.get("expression", "")
+    error_message = data.get("error_message", "")
+
+    error_type = _error_kb.classify_error(expression, error_message)
+    fix = _error_kb.get_fix(expression, error_type)
+
+    return jsonify({
+        'error_type': error_type,
+        'error_label': ErrorKnowledgeBase.ERROR_CATEGORIES.get(error_type, '未知'),
+        'fix': fix,
+        'has_fix': fix is not None,
+    })
+
+
+@app.route("/api/techniques/error-kb/record", methods=["POST"])
+@login_required
+def api_error_kb_record():
+    """记录错误修复"""
+    if not _error_kb:
+        return jsonify({"error": "模块未加载"}), 500
+
+    data = request.get_json()
+    expression = data.get("expression", "")
+    error_type = data.get("error_type", "")
+    error_message = data.get("error_message", "")
+    fix_expression = data.get("fix_expression")
+    fix_success = data.get("fix_success", False)
+
+    _error_kb.record_error(expression, error_type, error_message, fix_expression, fix_success)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/techniques/overview")
+@login_required
+def api_techniques_overview():
+    """高级技术总览"""
+    overview = {
+        'placeholder': {
+            'name': '占位符模板生成',
+            'desc': 'LLM 用占位符生成表达式，系统替换真实字段，消除字段幻觉',
+            'status': 'active' if _placeholder_gen else 'inactive',
+            'field_count': len(_placeholder_gen.fields) if _placeholder_gen else 0,
+        },
+        'lateral_movement': {
+            'name': '横向移动',
+            'desc': '找到好 Alpha 后高效扩展：参数变体/算子替换/包装叠加/中性化扫描',
+            'status': 'active' if _lateral_movement else 'inactive',
+        },
+        'similarity': {
+            'name': '模板相似度检测',
+            'desc': '4维加权检测（字符串/算子/字段/结构），避免重复模拟',
+            'status': 'active' if _similarity_checker else 'inactive',
+            'threshold': _similarity_checker.threshold if _similarity_checker else 0,
+        },
+        'thompson_sampling': {
+            'name': 'Thompson Sampling',
+            'desc': '贝叶斯 Beta 分布采样替代 UCB，自动平衡探索与利用',
+            'status': 'active' if _template_bandit else 'inactive',
+            'template_arms': len(_template_bandit.arms) if _template_bandit else 0,
+            'field_arms': len(_field_bandit.arms) if _field_bandit else 0,
+        },
+        'error_kb': {
+            'name': '错误知识持久化',
+            'desc': '错误分类 + SQLite 存储 + 自动应用已知修复方案，系统越跑越聪明',
+            'status': 'active' if _error_kb else 'inactive',
+            'stats': _error_kb.get_stats() if _error_kb else {},
+        },
+    }
+    return jsonify(overview)
+
+
 # ── 启动 ────────────────────────────────────────────────────
 if __name__ == "__main__":
     _load_scheduled_tasks()
