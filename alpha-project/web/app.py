@@ -508,6 +508,13 @@ def about():
     return render_template("about.html")
 
 
+@app.route("/pipeline")
+@login_required
+def pipeline_monitor():
+    """四段式流水线监控"""
+    return render_template("pipeline.html")
+
+
 # ── 新增功能页面 ─────────────────────────────────────────────
 @app.route("/modes")
 @login_required

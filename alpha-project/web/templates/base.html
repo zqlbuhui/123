@@ -35,6 +35,10 @@
                         <a class="nav-link {% if request.endpoint == 'alphas_list' %}active{% endif %}"
                            href="/alphas"><i class="bi bi-list-ul"></i> Alpha 列表</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.endpoint == 'pipeline_monitor' %}active{% endif %}"
+                           href="/pipeline"><i class="bi bi-diagram-3"></i> 流水线</a>
+                    </li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" role="button"
                            data-bs-toggle="dropdown"><i class="bi bi-gear"></i> 分析工具</a>

@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+{% block title %}流水线监控{% endblock %}
+
+{% block head %}
+<style>
+    .pipeline-container { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
+    .pipeline-node {
+        width: 180px; padding: 20px 16px; border-radius: 12px; text-align: center;
+        position: relative; transition: all 0.3s; cursor: pointer;
+    }
+    .pipeline-node:hover { transform: translateY(-4px); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+    .pipeline-node .stage-num { font-size: 2rem; font-weight: 800; opacity: 0.3; }
+    .pipeline-node .stage-name { font-size: 1.1rem; font-weight: 700; margin: 4px 0; }
+    .pipeline-node .stage-desc { font-size: 0.75rem; opacity: 0.8; }
+    .pipeline-node .stage-count { font-size: 1.5rem; font-weight: 700; margin-top: 8px; }
+    .pipeline-arrow { font-size: 1.5rem; color: #6c757d; }
+    .stage-s1 { background: linear-gradient(135deg, #6c757d, #495057); color: #fff; }
+    .stage-s2 { background: linear-gradient(135deg, #ffc107, #e0a800); color: #000; }
+    .stage-s3 { background: linear-gradient(135deg, #0d6efd, #0b5ed7); color: #fff; }
+    .stage-s4 { background: linear-gradient(135deg, #198754, #157347); color: #fff; }
+    .metric-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .metric-item {
+        flex: 1; min-width: 120px; padding: 12px; border-radius: 8px;
+        background: rgba(13,110,253,0.05); text-align: center;
+    }
+    .metric-item .metric-val { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric-item .metric-lbl { font-size: 0.75rem; color: #6c757d; }
+    .track-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; margin: 2px; }
+    .flow-diagram { position: relative; padding: 20px 0; }
+    .flow-line { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: #dee2e6; transform: translateX(-50%); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-diagram-3"></i> 四段式流水线监控</h2>
+
+    <!-- 流水线可视化 -->
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-arrow-right-circle"></i> Alpha 分析流水线</div>
+        <div class="card-body">
+            <div class="pipeline-container">
+                <div class="pipeline-node stage-s1" onclick="showStageDetail('s1')">
+                    <div class="stage-num">S1</div>
+                    <div class="stage-name">静态检查</div>
+                    <div class="stage-desc">AST 解析 · 语法校验<br>零 API 消耗</div>
+                    <div class="stage-count" id="s1-count">-</div>
+                </div>
+                <div class="pipeline-arrow"><i class="bi bi-arrow-right"></i></div>
+                <div class="pipeline-node stage-s2" onclick="showStageDetail('s2')">
+                    <div class="stage-num">S2</div>
+                    <div class="stage-name">IS 模拟</div>
+                    <div class="stage-desc">样本内回测 · Top20<br>每因子 1 次 API</div>
+                    <div class="stage-count" id="s2-count">-</div>
+                </div>
+                <div class="pipeline-arrow"><i class="bi bi-arrow-right"></i></div>
+                <div class="pipeline-node stage-s3" onclick="showStageDetail('s3')">
+                    <div class="stage-num">S3</div>
+                    <div class="stage-name">OOS 验证</div>
+                    <div class="stage-desc">样本外衰减检查<br>Sharpe + Fitness 双重</div>
+                    <div class="stage-count" id="s3-count">-</div>
+                </div>
+                <div class="pipeline-arrow"><i class="bi bi-arrow-right"></i></div>
+                <div class="pipeline-node stage-s4" onclick="showStageDetail('s4')">
+                    <div class="stage-num">S4</div>
+                    <div class="stage-name">归因持久化</div>
+                    <div class="stage-desc">信号分类 · SQLite<br>CSV 导出</div>
+                    <div class="stage-count" id="s4-count">-</div>
+                </div>
+            </div>
+
+            <!-- 流量统计 -->
+            <div class="text-center mt-3">
+                <span class="text-muted">通过率：</span>
+                <span class="badge bg-secondary" id="rate-s1">S1 → S2: -</span>
+                <span class="badge bg-warning text-dark" id="rate-s2">S2 → S3: -</span>
+                <span class="badge bg-primary" id="rate-s3">S3 → S4: -</span>
+                <span class="badge bg-success" id="rate-total">总通过率: -</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左侧：各阶段详情 -->
+        <div class="col-lg-8">
+            <!-- 漏斗图 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-funnel"></i> 漏斗分析</div>
+                <div class="card-body">
+                    <canvas id="funnelChart" height="120"></canvas>
+                </div>
+            </div>
+
+            <!-- 阶段分布 -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header"><i class="bi bi-pie-chart"></i> 阶段分布</div>
+                        <div class="card-body">
+                            <canvas id="stageChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header"><i class="bi bi-bar-chart"></i> Track 分布</div>
+                        <div class="card-body">
+                            <canvas id="trackChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 最近通过的 Alpha -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-clock-history"></i> 最近通过各阶段的 Alpha</span>
+                    <div class="btn-group btn-group-sm" id="stageFilter">
+                        <button class="btn btn-outline-secondary active" onclick="filterStage('all')">全部</button>
+                        <button class="btn btn-outline-secondary" onclick="filterStage('Stage_1')">S1</button>
+                        <button class="btn btn-outline-warning" onclick="filterStage('Stage_2')">S2</button>
+                        <button class="btn btn-outline-primary" onclick="filterStage('Stage_3')">S3</button>
+                        <button class="btn btn-outline-success" onclick="filterStage('Stage_4')">S4</button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>阶段</th>
+                                    <th>表达式</th>
+                                    <th>Sharpe</th>
+                                    <th>Fitness</th>
+                                    <th>Turnover</th>
+                                    <th>Universe</th>
+                                    <th>中性化</th>
+                                    <th>来源</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentAlphas">
+                                <tr><td colspan="8" class="text-center text-muted py-3">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：实时指标 -->
+        <div class="col-lg-4">
+            <!-- 流水线指标 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-speedometer2"></i> 流水线指标</div>
+                <div class="card-body">
+                    <div class="metric-row">
+                        <div class="metric-item">
+                            <div class="metric-val" id="m-total">-</div>
+                            <div class="metric-lbl">总 Alpha 数</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-val" id="m-tested">-</div>
+                            <div class="metric-lbl">已测试数</div>
+                        </div>
+                    </div>
+                    <div class="metric-row mt-3">
+                        <div class="metric-item">
+                            <div class="metric-val" id="m-best">-</div>
+                            <div class="metric-lbl">最高 Sharpe</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-val" id="m-avg">-</div>
+                            <div class="metric-lbl">平均 Sharpe</div>
+                        </div>
+                    </div>
+                    <div class="metric-row mt-3">
+                        <div class="metric-item">
+                            <div class="metric-val" id="m-gen">-</div>
+                            <div class="metric-lbl">当前代数</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-val" id="m-fields">-</div>
+                            <div class="metric-lbl">独立字段数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 各阶段 Sharpe 分布 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-graph-up"></i> 各阶段 Sharpe 分布</div>
+                <div class="card-body">
+                    <canvas id="stageSharpeChart" height="200"></canvas>
+                </div>
+            </div>
+
+            <!-- 数据来源说明 -->
+            <div class="card">
+                <div class="card-header"><i class="bi bi-info-circle"></i> 流水线说明</div>
+                <div class="card-body small">
+                    <h6>S1 — 静态检查</h6>
+                    <p class="text-muted">AST 递归下降解析器检查语法、函数参数、字段合法性。<strong>零 API 消耗。</strong></p>
+
+                    <h6>S2 — IS 模拟</h6>
+                    <p class="text-muted">提交到 WQ Brain 做样本内回测。通过 15 代 Generate + Top20 Sweep。</p>
+
+                    <h6>S3 — OOS 验证</h6>
+                    <p class="text-muted">样本外衰减检查：Sharpe 衰减 < 30% 且 Fitness 衰减 < 40% 才通过。</p>
+
+                    <h6>S4 — 归因持久化</h6>
+                    <p class="text-muted">信号分类（momentum/reversal/dispersion/...）、写入 SQLite、导出 CSV。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── 加载流水线数据 ──────────────────────────────────────────
+async function loadPipelineData() {
+    // 并行请求
+    const [stats, stages, tracks, recent] = await Promise.all([
+        apiFetch('/api/stats').then(r => r.json()),
+        apiFetch('/api/stage-distribution').then(r => r.json()),
+        apiFetch('/api/funnel-data').then(r => r.json()),
+        apiFetch('/api/alphas?sort=is_sharpe&order=desc&limit=30').then(r => r.json()).catch(() => []),
+    ]);
+
+    // 顶部指标
+    document.getElementById('m-total').textContent = stats.total || '-';
+    document.getElementById('m-best').textContent = stats.max_sharpe?.toFixed(2) || '-';
+    document.getElementById('m-avg').textContent = stats.avg_sharpe?.toFixed(2) || '-';
+
+    // 阶段计数
+    const stageCounts = {};
+    (stages.labels || []).forEach((label, i) => {
+        stageCounts[label] = (stages.data || [])[i] || 0;
+    });
+
+    document.getElementById('s1-count').textContent = (stageCounts['Stage_1'] || 0);
+    document.getElementById('s2-count').textContent = (stageCounts['Stage_2'] || 0);
+    document.getElementById('s3-count').textContent = (stageCounts['Stage_3'] || 0);
+    document.getElementById('s4-count').textContent = (stageCounts['Stage_4'] || 0) +
+        (stageCounts['PipeTune'] || 0) + (stageCounts['Platform'] || 0);
+
+    // 通过率
+    const s1 = stageCounts['Stage_1'] || 1;
+    const s2 = stageCounts['Stage_2'] || 0;
+    const s3 = stageCounts['Stage_3'] || 0;
+    const s4 = (stageCounts['Stage_4'] || 0) + (stageCounts['PipeTune'] || 0);
+    const total = s1 + s2 + s3 + s4;
+
+    document.getElementById('rate-s1').textContent = `S1 → S2: ${((s2/s1)*100).toFixed(1)}%`;
+    document.getElementById('rate-s2').textContent = `S2 → S3: ${s2 > 0 ? ((s3/s2)*100).toFixed(1) : 0}%`;
+    document.getElementById('rate-s3').textContent = `S3 → S4: ${s3 > 0 ? ((s4/s3)*100).toFixed(1) : 0}%`;
+    document.getElementById('rate-total').textContent = `总通过率: ${total > 0 ? ((s4/total)*100).toFixed(1) : 0}%`;
+
+    // 漏斗图
+    renderFunnelChart(stageCounts);
+    renderStageChart(stages);
+    renderTrackChart(tracks);
+    renderStageSharpeChart();
+
+    // 最近 Alpha
+    await loadRecentAlphas();
+}
+
+function renderFunnelChart(counts) {
+    const labels = ['S1 静态检查', 'S2 IS 模拟', 'S3 OOS 验证', 'S4 归因'];
+    const data = [
+        (counts['Stage_1'] || 0) + (counts['Stage_2'] || 0) + (counts['Stage_3'] || 0) + (counts['Stage_4'] || 0),
+        (counts['Stage_2'] || 0) + (counts['Stage_3'] || 0) + (counts['Stage_4'] || 0),
+        (counts['Stage_3'] || 0) + (counts['Stage_4'] || 0),
+        counts['Stage_4'] || 0,
+    ];
+    const colors = ['rgba(108,117,125,0.8)', 'rgba(255,193,7,0.8)', 'rgba(13,110,253,0.8)', 'rgba(25,135,84,0.8)'];
+
+    new Chart(document.getElementById('funnelChart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+        options: {
+            indexAxis: 'y', responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { title: { display: true, text: 'Alpha 数量' } } },
+        }
+    });
+}
+
+function renderStageChart(data) {
+    const colors = ['#6c757d', '#ffc107', '#0d6efd', '#198754', '#dc3545'];
+    new Chart(document.getElementById('stageChart'), {
+        type: 'doughnut',
+        data: {
+            labels: data.labels || [],
+            datasets: [{ data: data.data || [], backgroundColor: colors }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    });
+}
+
+function renderTrackChart(data) {
+    if (!data.track_stats?.length) return;
+    const labels = data.track_stats.map(t => t.track);
+    const counts = data.track_stats.map(t => t.count);
+    const sharpes = data.track_stats.map(t => t.avg_sharpe);
+
+    new Chart(document.getElementById('trackChart'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label: '数量', data: counts, backgroundColor: 'rgba(13,110,253,0.6)', yAxisID: 'y' },
+                { label: '平均 Sharpe', data: sharpes, type: 'line', borderColor: '#ffc107',
+                  backgroundColor: 'transparent', yAxisID: 'y1' },
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: '数量' } },
+                y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'Sharpe' },
+                      grid: { drawOnChartArea: false } },
+            }
+        }
+    });
+}
+
+async function renderStageSharpeChart() {
+    const data = await apiFetch('/api/sharpe-distribution').then(r => r.json());
+    const colors = data.labels.map(l => parseFloat(l) >= 0.85 ? '#198754' : (parseFloat(l) >= 0 ? '#0d6efd' : '#dc3545'));
+
+    new Chart(document.getElementById('stageSharpeChart'), {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{ data: data.data, backgroundColor: colors.map(c => c + '99'), borderColor: colors, borderWidth: 1 }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                annotation: {
+                    annotations: {
+                        line085: {
+                            type: 'line', xMin: '0.85', xMax: '0.85',
+                            borderColor: '#198754', borderWidth: 2, borderDash: [6, 3],
+                            label: { display: true, content: '0.85', position: 'start' }
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Sharpe' } },
+                y: { beginAtZero: true, title: { display: true, text: '数量' } },
+            }
+        }
+    });
+}
+
+// ── 最近 Alpha 列表 ────────────────────────────────────────
+let allRecentAlphas = [];
+
+async function loadRecentAlphas() {
+    // 用 alphas API 获取最近的
+    const data = await apiFetch('/api/alphas?sort=created_at&order=desc&limit=50').then(r => r.json()).catch(() => []);
+    // 如果 API 返回的是 HTML 页面而不是 JSON，用备用方案
+    if (Array.isArray(data)) {
+        allRecentAlphas = data;
+    } else {
+        // 备用：直接从 stats API 附近的端点获取
+        allRecentAlphas = [];
+    }
+    renderRecentAlphas('all');
+}
+
+function filterStage(stage) {
+    // 更新按钮状态
+    document.querySelectorAll('#stageFilter .btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    renderRecentAlphas(stage);
+}
+
+function renderRecentAlphas(stageFilter) {
+    const tbody = document.getElementById('recentAlphas');
+    let alphas = allRecentAlphas;
+
+    if (stageFilter !== 'all') {
+        alphas = alphas.filter(a => a.stage === stageFilter);
+    }
+
+    if (!alphas.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">暂无数据</td></tr>';
+        return;
+    }
+
+    const stageColors = { 'Stage_1': 'secondary', 'Stage_2': 'warning', 'Stage_3': 'primary', 'Stage_4': 'success' };
+
+    tbody.innerHTML = alphas.slice(0, 20).map(a => `
+        <tr class="alpha-row" onclick="location.href='/alpha/${a.id}'" style="cursor:pointer">
+            <td><span class="badge bg-${stageColors[a.stage] || 'secondary'}">${a.stage || '-'}</span></td>
+            <td><code class="small">${(a.expression || '').substring(0, 50)}${(a.expression||'').length > 50 ? '...' : ''}</code></td>
+            <td><span class="badge ${(a.is_sharpe||0) >= 0.85 ? 'bg-success' : 'bg-secondary'}">${(a.is_sharpe||0).toFixed(2)}</span></td>
+            <td>${(a.is_fitness||0).toFixed(2)}</td>
+            <td>${(a.is_turnover||0).toFixed(4)}</td>
+            <td><span class="badge bg-info text-dark">${a.universe || '-'}</span></td>
+            <td>${a.neutralization || '-'}</td>
+            <td><span class="badge bg-dark">${a.dataset_type || '-'}</span></td>
+        </tr>
+    `).join('');
+}
+
+// ── 阶段详情弹窗 ───────────────────────────────────────────
+async function showStageDetail(stage) {
+    const stageMap = { s1: 'Stage_1', s2: 'Stage_2', s3: 'Stage_3', s4: 'Stage_4' };
+    const stageLabel = stageMap[stage];
+    // 筛选该阶段的 Alpha
+    filterStage(stageLabel);
+    // 滚动到表格
+    document.getElementById('recentAlphas').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', loadPipelineData);
+</script>
+{% endblock %}
