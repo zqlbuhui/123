@@ -1,0 +1,325 @@
+/* ── 全局样式 ───────────────────────────────────── */
+body {
+    font-family: "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background-color: #f0f2f5;
+    padding-top: 56px; /* 导航栏高度 */
+}
+
+.main-content {
+    min-height: calc(100vh - 56px - 50px);
+}
+
+/* ── 统计卡片 ───────────────────────────────────── */
+.stat-card {
+    border-width: 2px;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+.stat-icon {
+    font-size: 2rem;
+    margin-bottom: 0.3rem;
+}
+.stat-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #2c3e50;
+}
+.stat-label {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+/* ── 表格 ───────────────────────────────────────── */
+.alpha-row {
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+.alpha-row:hover {
+    background-color: rgba(13, 110, 253, 0.05) !important;
+}
+.expr-cell {
+    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    font-size: 0.82rem;
+    max-width: 400px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ── 详情页 ─────────────────────────────────────── */
+.expression-code {
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    padding: 1rem;
+    border-radius: 6px;
+    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    font-size: 0.9rem;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+.template-code {
+    background-color: #f8f9fa;
+    padding: 0.8rem;
+    border-radius: 4px;
+    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+}
+.metric-box {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+}
+.metric-label {
+    font-size: 0.8rem;
+    color: #6c757d;
+    margin-bottom: 0.3rem;
+}
+.metric-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+/* ── 流水线展示 ─────────────────────────────────── */
+.pipeline-stages {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.pipeline-stage {
+    flex: 1;
+    min-width: 180px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+}
+.stage-badge {
+    display: inline-block;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+}
+.stage-info h5 {
+    font-size: 1rem;
+    margin-bottom: 0.3rem;
+}
+.stage-info p {
+    font-size: 0.82rem;
+    color: #6c757d;
+    margin: 0;
+}
+.pipeline-arrow {
+    font-size: 1.5rem;
+    color: #adb5bd;
+    font-weight: bold;
+}
+
+/* ── 页脚 ───────────────────────────────────────── */
+.footer {
+    font-size: 0.85rem;
+}
+
+/* ── 卡片 ───────────────────────────────────────── */
+.card {
+    border: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border-radius: 8px;
+}
+.card-header {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+/* ── 分页 ───────────────────────────────────────── */
+.pagination .page-link {
+    font-size: 0.85rem;
+}
+
+/* ── 响应式 ─────────────────────────────────────── */
+@media (max-width: 768px) {
+    .stat-value { font-size: 1.3rem; }
+    .stat-icon { font-size: 1.5rem; }
+    .pipeline-stages { flex-direction: column; }
+    .pipeline-arrow { transform: rotate(90deg); }
+    .funnel-stage { width: 100% !important; }
+}
+
+/* ── 模式卡片 ───────────────────────────────────── */
+.mode-card {
+    border: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.mode-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+}
+.mode-detail .detail-section {
+    margin-bottom: 0.5rem;
+}
+.mode-detail table {
+    font-size: 0.82rem;
+}
+
+/* ── 漏斗可视化 ─────────────────────────────────── */
+.funnel-visual {
+    max-width: 800px;
+    margin: 0 auto;
+}
+.funnel-stage {
+    padding: 1rem 1.5rem;
+    border-radius: 8px;
+    color: white;
+    text-align: center;
+    margin: 0 auto;
+    transition: transform 0.2s;
+}
+.funnel-stage:hover {
+    transform: scale(1.02);
+}
+.funnel-label {
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+.funnel-desc {
+    font-size: 0.85rem;
+    opacity: 0.9;
+    margin-top: 0.3rem;
+}
+.funnel-note {
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-top: 0.2rem;
+}
+.funnel-arrow {
+    text-align: center;
+    font-size: 1.2rem;
+    color: #adb5bd;
+    margin: 0.3rem 0;
+}
+
+/* ── 风控检查框 ─────────────────────────────────── */
+.risk-box {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    height: 100%;
+}
+.risk-box h6 {
+    margin-bottom: 0.5rem;
+}
+
+/* ── 验证器 ─────────────────────────────────────── */
+#exprInput {
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    border: 1px solid #333;
+}
+#exprInput:focus {
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13,110,253,0.25);
+}
+
+/* ── 验证器模拟结果 ─────────────────────────────── */
+.sim-result-card {
+    border-left: 4px solid;
+    transition: all 0.2s;
+}
+.sim-result-card.pass { border-left-color: #198754; }
+.sim-result-card.fail { border-left-color: #dc3545; }
+.sim-result-card.pending { border-left-color: #6c757d; }
+
+/* ── 对比表格 ───────────────────────────────────── */
+.compare-table th {
+    background: #f8f9fa;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+.compare-metric-best {
+    background: rgba(25, 135, 84, 0.1) !important;
+    font-weight: 700;
+}
+
+/* ── 日志查看器 ─────────────────────────────────── */
+.log-container {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    font-size: 0.82rem;
+    padding: 1rem;
+    border-radius: 6px;
+    max-height: 600px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+.log-line-error { color: #f48771; }
+.log-line-success { color: #73c991; }
+.log-line-warn { color: #cca700; }
+
+/* ── 暗色主题 ───────────────────────────────────── */
+body.dark-theme {
+    background-color: #1a1d21;
+    color: #e0e0e0;
+}
+body.dark-theme .card {
+    background-color: #212529;
+    border-color: #333;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+body.dark-theme .card-header {
+    background-color: #2b3035;
+    border-bottom-color: #333;
+    color: #e0e0e0;
+}
+body.dark-theme .stat-value { color: #e0e0e0; }
+body.dark-theme .stat-label { color: #adb5bd; }
+body.dark-theme .metric-box,
+body.dark-theme .risk-box,
+body.dark-theme .pipeline-stage {
+    background: #2b3035;
+}
+body.dark-theme .metric-label { color: #adb5bd; }
+body.dark-theme .table { color: #e0e0e0; }
+body.dark-theme .table-striped > tbody > tr:nth-of-type(odd) { background-color: rgba(255,255,255,0.03); }
+body.dark-theme .table-hover > tbody > tr:hover { background-color: rgba(255,255,255,0.07); }
+body.dark-theme .alpha-row:hover { background-color: rgba(13, 110, 253, 0.1) !important; }
+body.dark-theme .template-code { background: #2b3035; color: #d4d4d4; }
+body.dark-theme .bg-light { background-color: #2b3035 !important; }
+body.dark-theme .text-muted { color: #8a939b !important; }
+body.dark-theme .form-control,
+body.dark-theme .form-select {
+    background-color: #2b3035;
+    border-color: #444;
+    color: #e0e0e0;
+}
+body.dark-theme .form-control:focus,
+body.dark-theme .form-select:focus {
+    background-color: #2b3035;
+    border-color: #0d6efd;
+    color: #e0e0e0;
+}
+body.dark-theme .list-group-item {
+    background-color: #212529;
+    border-color: #333;
+    color: #e0e0e0;
+}
+body.dark-theme .list-group-item:hover { background-color: #2b3035; }
+body.dark-theme .compare-table th { background: #2b3035; }
+body.dark-theme .alert { color: #e0e0e0; }
+body.dark-theme .dropdown-menu { background-color: #2b3035; border-color: #444; }
+body.dark-theme .dropdown-item { color: #e0e0e0; }
+body.dark-theme .dropdown-item:hover { background-color: #3a3f44; color: #fff; }
+body.dark-theme footer { background-color: #16191d !important; }

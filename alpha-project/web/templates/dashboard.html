@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}仪表盘{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-speedometer2"></i> 系统仪表盘</h2>
+
+    <!-- 统计卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-primary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-primary"><i class="bi bi-collection"></i></div>
+                    <div class="stat-value">{{ total }}</div>
+                    <div class="stat-label">Alpha 总数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-graph-up"></i></div>
+                    <div class="stat-value">{{ "%.2f"|format(avg_sharpe) }}</div>
+                    <div class="stat-label">平均 Sharpe</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-warning">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-warning"><i class="bi bi-trophy"></i></div>
+                    <div class="stat-value">{{ "%.2f"|format(max_sharpe) }}</div>
+                    <div class="stat-label">最高 Sharpe</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-activity"></i></div>
+                    <div class="stat-value">{{ "%.2f"|format(avg_fitness) }}</div>
+                    <div class="stat-label">平均 Fitness</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-danger">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-danger"><i class="bi bi-database"></i></div>
+                    <div class="stat-value">{{ field_count }}</div>
+                    <div class="stat-label">独立字段数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-secondary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-secondary"><i class="bi bi-diagram-3"></i></div>
+                    <div class="stat-value">4</div>
+                    <div class="stat-label">流水线阶段</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图表行 -->
+    <div class="row g-3 mb-4">
+        <!-- Sharpe 分布直方图 -->
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> Sharpe 分布</div>
+                <div class="card-body">
+                    <canvas id="sharpeDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- 阶段分布饼图 -->
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-pie-chart"></i> 验证阶段分布</div>
+                <div class="card-body">
+                    <canvas id="stageDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Universe 分布 -->
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-diagram-3"></i> Universe 分布</div>
+                <div class="card-body">
+                    <canvas id="universeDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 最近 Alpha 表格 -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-clock-history"></i> 最近发现的 Alpha</span>
+            <a href="/alphas" class="btn btn-sm btn-outline-primary">查看全部</a>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>表达式</th>
+                            <th>Sharpe</th>
+                            <th>Fitness</th>
+                            <th>Turnover</th>
+                            <th>Universe</th>
+                            <th>中性化</th>
+                            <th>阶段</th>
+                            <th>创建时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in recent %}
+                        <tr class="alpha-row" onclick="location.href='/alpha/{{ a.id }}'">
+                            <td><code>{{ a.alpha_id or '-' }}</code></td>
+                            <td class="expr-cell" title="{{ a.expression }}">
+                                {{ a.expression[:60] }}{% if a.expression|length > 60 %}...{% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if a.is_sharpe and a.is_sharpe >= 0.85 %}bg-success{% elif a.is_sharpe and a.is_sharpe >= 0.5 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ "%.2f"|format(a.is_sharpe) if a.is_sharpe else '-' }}
+                                </span>
+                            </td>
+                            <td>{{ "%.2f"|format(a.is_fitness) if a.is_fitness else '-' }}</td>
+                            <td>{{ "%.4f"|format(a.is_turnover) if a.is_turnover else '-' }}</td>
+                            <td><span class="badge bg-info text-dark">{{ a.universe or '-' }}</span></td>
+                            <td>{{ a.neutralization or '-' }}</td>
+                            <td>
+                                <span class="badge {% if a.stage == 'Stage_4' %}bg-success{% elif a.stage == 'Stage_3' %}bg-primary{% elif a.stage == 'Stage_2' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ a.stage or '-' }}
+                                </span>
+                            </td>
+                            <td><small>{{ a.created_at or '-' }}</small></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 加载 Sharpe 分布图
+apiFetch('/api/sharpe-distribution')
+    .then(r => r.json())
+    .then(data => {
+        new Chart(document.getElementById('sharpeDistChart'), {
+            type: 'bar',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Alpha 数量',
+                    data: data.data,
+                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { title: { display: true, text: 'Sharpe Ratio' } },
+                    y: { title: { display: true, text: '数量' }, beginAtZero: true }
+                }
+            }
+        });
+    });
+
+// 加载阶段分布图
+apiFetch('/api/stage-distribution')
+    .then(r => r.json())
+    .then(data => {
+        new Chart(document.getElementById('stageDistChart'), {
+            type: 'doughnut',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.data,
+                    backgroundColor: [
+                        '#6c757d', '#ffc107', '#0d6efd', '#198754'
+                    ]
+                }]
+            },
+            options: { responsive: true }
+        });
+    });
+
+// 加载 Universe 分布图
+apiFetch('/api/universe-distribution')
+    .then(r => r.json())
+    .then(data => {
+        new Chart(document.getElementById('universeDistChart'), {
+            type: 'polarArea',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    data: data.data,
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.6)',
+                        'rgba(255, 205, 86, 0.6)',
+                        'rgba(75, 192, 192, 0.6)',
+                        'rgba(153, 102, 255, 0.6)'
+                    ]
+                }]
+            },
+            options: { responsive: true }
+        });
+    });
+</script>
+{% endblock %}

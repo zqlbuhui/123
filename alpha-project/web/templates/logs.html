@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}日志查看{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-terminal"></i> 日志查看器</h2>
+
+    <div class="row g-4">
+        <!-- 控制面板 -->
+        <div class="col-lg-3">
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-sliders"></i> 控制面板</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label small">日志类型</label>
+                        <select id="logType" class="form-select form-select-sm">
+                            <option value="history">测试历史 (history)</option>
+                            <option value="pipeline">流水线日志 (pipeline)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">搜索关键词</label>
+                        <input id="logSearch" type="text" class="form-control form-control-sm"
+                               placeholder="输入关键词过滤...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">最大行数</label>
+                        <input id="logLimit" type="number" class="form-control form-control-sm"
+                               value="500" min="50" max="5000" step="50">
+                    </div>
+                    <button class="btn btn-primary w-100" onclick="loadLogs()">
+                        <i class="bi bi-arrow-clockwise"></i> 加载日志
+                    </button>
+                    <button class="btn btn-outline-secondary w-100 mt-2" onclick="clearLogs()">
+                        <i class="bi bi-trash"></i> 清空
+                    </button>
+                </div>
+            </div>
+
+            <!-- 统计 -->
+            <div class="card">
+                <div class="card-header"><i class="bi bi-info-circle"></i> 日志统计</div>
+                <div class="card-body">
+                    <div id="logStats">
+                        <p class="text-muted small mb-0">加载日志后显示统计</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 日志内容 -->
+        <div class="col-lg-9">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-file-text"></i> 日志内容</span>
+                    <span id="lineCount" class="badge bg-secondary">0 行</span>
+                </div>
+                <div class="card-body p-0">
+                    <div id="logContent" class="log-container" style="min-height: 400px;">
+                        <span class="text-muted">选择日志类型并点击"加载日志"</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadLogs() {
+    const logType = document.getElementById('logType').value;
+    const keyword = document.getElementById('logSearch').value;
+    const limit = document.getElementById('logLimit').value;
+    const container = document.getElementById('logContent');
+
+    container.innerHTML = '<div class="text-center py-4"><div class="spinner-border spinner-border-sm"></div> 加载中...</div>';
+
+    try {
+        const url = `/api/logs?type=${logType}&q=${encodeURIComponent(keyword)}&limit=${limit}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+
+        if (!data.lines || data.lines.length === 0) {
+            container.innerHTML = '<span class="text-muted">无匹配日志</span>';
+            document.getElementById('lineCount').textContent = '0 行';
+            return;
+        }
+
+        // 高亮渲染
+        const html = data.lines.map(line => {
+            let cls = '';
+            const lower = line.toLowerCase();
+            if (lower.includes('error') || lower.includes('失败') || lower.includes('❌') || lower.includes('阵亡')) {
+                cls = 'log-line-error';
+            } else if (lower.includes('成功') || lower.includes('✅') || lower.includes('通过')) {
+                cls = 'log-line-success';
+            } else if (lower.includes('warn') || lower.includes('⚠️') || lower.includes('警告')) {
+                cls = 'log-line-warn';
+            }
+            return `<div class="${cls}">${escapeHtml(line)}</div>`;
+        }).join('');
+
+        container.innerHTML = html;
+        document.getElementById('lineCount').textContent = `${data.total} 行`;
+
+        // 统计
+        const errorCount = data.lines.filter(l => {
+            const lo = l.toLowerCase();
+            return lo.includes('error') || lo.includes('❌') || lo.includes('失败');
+        }).length;
+        const successCount = data.lines.filter(l => l.includes('✅') || l.includes('通过')).length;
+
+        document.getElementById('logStats').innerHTML = `
+            <div class="d-flex justify-content-between mb-1">
+                <span>总行数</span><span class="badge bg-secondary">${data.total}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+                <span>错误行</span><span class="badge bg-danger">${errorCount}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+                <span>成功行</span><span class="badge bg-success">${successCount}</span>
+            </div>
+            <div class="d-flex justify-content-between">
+                <span>日志类型</span><span class="badge bg-info">${logType}</span>
+            </div>
+        `;
+
+        // 滚动到底部
+        container.scrollTop = container.scrollHeight;
+
+    } catch (err) {
+        container.innerHTML = `<div class="text-danger">加载失败: ${err.message}</div>`;
+    }
+}
+
+function clearLogs() {
+    document.getElementById('logContent').innerHTML = '<span class="text-muted">已清空</span>';
+    document.getElementById('lineCount').textContent = '0 行';
+    document.getElementById('logStats').innerHTML = '<p class="text-muted small mb-0">加载日志后显示统计</p>';
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// 回车搜索
+document.getElementById('logSearch').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') loadLogs();
+});
+</script>
+{% endblock %}

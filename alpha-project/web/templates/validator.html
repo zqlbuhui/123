@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}表达式测试台{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-check-circle"></i> 表达式测试台</h2>
+
+    <div class="row g-4">
+        <!-- 输入区 -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <i class="bi bi-code-slash"></i> 输入 FASTEXPR 表达式
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <textarea id="exprInput" class="form-control font-monospace" rows="6"
+                                  placeholder="输入表达式，例如: rank(ts_zscore(ts_delta(anl4_capex_number, 240), 240))"
+                                  style="font-size: 0.9rem;"></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button id="btnValidate" class="btn btn-primary" onclick="validateExpression()">
+                            <i class="bi bi-check-circle"></i> 验证表达式
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="loadExample()">
+                            <i class="bi bi-lightning"></i> 加载示例
+                        </button>
+                        <button class="btn btn-outline-danger" onclick="clearAll()">
+                            <i class="bi bi-trash"></i> 清空
+                        </button>
+                    </div>
+
+                    <!-- 验证结果 -->
+                    <div id="resultArea" class="mt-4" style="display: none;">
+                        <h5>验证结果</h5>
+                        <div id="resultBadge" class="mb-2"></div>
+                        <div id="errorList" class="mb-2"></div>
+                        <div id="warningList" class="mb-2"></div>
+                    </div>
+
+                    <!-- 模拟测试区 -->
+                    <div id="simArea" class="mt-4" style="display: none;">
+                        <hr>
+                        <h5><i class="bi bi-play-circle"></i> 模拟测试参数</h5>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-3">
+                                <label class="form-label small">Universe</label>
+                                <select id="simUniverse" class="form-select form-select-sm">
+                                    <option value="TOP3000">TOP3000</option>
+                                    <option value="TOP1000">TOP1000</option>
+                                    <option value="TOP500">TOP500</option>
+                                    <option value="TOP200">TOP200</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">Neutralization</label>
+                                <select id="simNeut" class="form-select form-select-sm">
+                                    <option value="NONE">NONE</option>
+                                    <option value="MARKET">MARKET</option>
+                                    <option value="SECTOR">SECTOR</option>
+                                    <option value="INDUSTRY" selected>INDUSTRY</option>
+                                    <option value="SUBINDUSTRY">SUBINDUSTRY</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small">Decay</label>
+                                <select id="simDecay" class="form-select form-select-sm">
+                                    <option value="0">0</option>
+                                    <option value="4" selected>4</option>
+                                    <option value="10">10</option>
+                                    <option value="20">20</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small">Delay</label>
+                                <select id="simDelay" class="form-select form-select-sm">
+                                    <option value="1" selected>1</option>
+                                    <option value="0">0</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button id="btnSim" class="btn btn-success w-100" onclick="simulateExpression()">
+                                    <i class="bi bi-lightning"></i> 开始测试
+                                </button>
+                            </div>
+                        </div>
+                        <div id="simResult"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 示例表达式 -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-collection"></i> 示例表达式</div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        <button class="list-group-item list-group-item-action font-monospace small"
+                                onclick="loadExpr(this.textContent)">rank(ts_zscore(ts_delta(anl4_capex_number, 240), 240))</button>
+                        <button class="list-group-item list-group-item-action font-monospace small"
+                                onclick="loadExpr(this.textContent)">rank(divide(ts_std_dev(est_cashflow_op, 20), add(ts_delta(est_cashflow_op, 5), 0.001)))</button>
+                        <button class="list-group-item list-group-item-action font-monospace small"
+                                onclick="loadExpr(this.textContent)">trade_when(greater(rank(divide(ts_std_dev(est_ebit, 20), add(ts_delta(est_ebit, 10), 0.001))), 0.8), rank(divide(ts_std_dev(est_ebit, 20), add(ts_delta(est_ebit, 10), 0.001))), multiply(rank(divide(ts_std_dev(est_ebit, 20), add(ts_delta(est_ebit, 10), 0.001))), -1))</button>
+                        <button class="list-group-item list-group-item-action font-monospace small"
+                                onclick="loadExpr(this.textContent)">group_neutralize(rank(ts_delta(anl4_afv4_eps_mean, 20)), subindustry)</button>
+                        <button class="list-group-item list-group-item-action font-monospace small"
+                                onclick="loadExpr(this.textContent)">signed_power(rank(ts_zscore(avg_capex_quarterly_estimate, 120)), 2)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 说明区 -->
+        <div class="col-lg-5">
+            <!-- 验证规则 -->
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <i class="bi bi-shield-check"></i> AST 验证规则
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <strong>语法校验</strong><br>
+                            <small class="text-muted">递归下降解析器检查括号匹配、函数名合法性、参数数量</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>未来函数检测</strong><br>
+                            <small class="text-muted">检测 lookahead、未来数据引用等前视偏差</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>算子嵌套规则</strong><br>
+                            <small class="text-muted">同类归一化重复 → 淘汰；时序嵌套截面 → 淘汰；连续差分 >2 层 → 淘汰</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>量纲分析</strong><br>
+                            <small class="text-muted">检查标量/向量维度匹配，传播维度类型</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>嵌套深度监控</strong><br>
+                            <small class="text-muted">最大 8 层嵌套，超出报警</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>函数参数校验</strong><br>
+                            <small class="text-muted">FUNC_ARITY 字典校验每个函数的参数数量（如 ts_delta 需 2 参数）</small>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 常用函数参考 -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-dark">
+                    <i class="bi bi-book"></i> 常用函数参考
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-sm table-striped mb-0">
+                        <thead class="table-light">
+                            <tr><th>函数</th><th>参数</th><th>说明</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>rank(x)</code></td><td>1</td><td>截面排名</td></tr>
+                            <tr><td><code>ts_mean(x, d)</code></td><td>2</td><td>d 日均值</td></tr>
+                            <tr><td><code>ts_std_dev(x, d)</code></td><td>2</td><td>d 日标准差</td></tr>
+                            <tr><td><code>ts_delta(x, d)</code></td><td>2</td><td>d 日差分</td></tr>
+                            <tr><td><code>ts_zscore(x, d)</code></td><td>2</td><td>d 日 Z-score</td></tr>
+                            <tr><td><code>ts_corr(x, y, d)</code></td><td>3</td><td>d 日相关系数</td></tr>
+                            <tr><td><code>ts_rank(x, d)</code></td><td>2</td><td>d 日时序排名</td></tr>
+                            <tr><td><code>divide(x, y)</code></td><td>2</td><td>除法</td></tr>
+                            <tr><td><code>add(x, y)</code></td><td>2</td><td>加法</td></tr>
+                            <tr><td><code>multiply(x, y)</code></td><td>2</td><td>乘法</td></tr>
+                            <tr><td><code>subtract(x, y)</code></td><td>2</td><td>减法</td></tr>
+                            <tr><td><code>signed_power(x, e)</code></td><td>2</td><td>带符号幂</td></tr>
+                            <tr><td><code>group_neutralize(x, g)</code></td><td>2</td><td>行业中性化</td></tr>
+                            <tr><td><code>trade_when(c, x, y)</code></td><td>2/3</td><td>条件交易</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 预处理规则 -->
+            <div class="card">
+                <div class="card-header bg-warning text-dark">
+                    <i class="bi bi-magic"></i> 自动预处理规则 (LLM 表达式)
+                </div>
+                <div class="card-body">
+                    <ol class="small mb-0">
+                        <li><code>group_neutralize(x)</code> → 自动补全第二参数 <code>industry</code></li>
+                        <li><code>ts_zscore(x)</code> → 自动补全窗口期 <code>20</code></li>
+                        <li><code>rank(rank(x))</code> → 自动去重为 <code>rank(x)</code></li>
+                        <li><code>negate(x)</code> → 替换为 <code>multiply(-1, x)</code></li>
+                        <li><code>ts_rank(x)</code> → 自动补全窗口期 <code>20</code></li>
+                        <li>字段名模糊匹配修正（前缀匹配）</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadExpr(expr) {
+    document.getElementById('exprInput').value = expr.trim();
+}
+
+function loadExample() {
+    const examples = [
+        'rank(ts_zscore(ts_delta(anl4_capex_number, 240), 240))',
+        'rank(divide(ts_std_dev(est_cashflow_op, 20), add(ts_delta(est_cashflow_op, 5), 0.001)))',
+        'group_neutralize(rank(ts_delta(anl4_afv4_eps_mean, 20)), subindustry)',
+    ];
+    document.getElementById('exprInput').value = examples[Math.floor(Math.random() * examples.length)];
+}
+
+function clearAll() {
+    document.getElementById('exprInput').value = '';
+    document.getElementById('resultArea').style.display = 'none';
+}
+
+async function validateExpression() {
+    const expr = document.getElementById('exprInput').value.trim();
+    if (!expr) { alert('请输入表达式'); return; }
+
+    const btn = document.getElementById('btnValidate');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 验证中...';
+
+    try {
+        const resp = await apiFetch('/api/validate-expression', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ expression: expr })
+        });
+        const data = await resp.json();
+
+        document.getElementById('resultArea').style.display = 'block';
+
+        // 结果徽章
+        const badge = document.getElementById('resultBadge');
+        if (data.valid) {
+            badge.innerHTML = '<span class="badge bg-success fs-5"><i class="bi bi-check-circle"></i> 验证通过</span>';
+            document.getElementById('simArea').style.display = 'block';
+        } else {
+            badge.innerHTML = '<span class="badge bg-danger fs-5"><i class="bi bi-x-circle"></i> 验证失败</span>';
+            document.getElementById('simArea').style.display = 'none';
+        }
+
+        // 错误列表
+        const errDiv = document.getElementById('errorList');
+        if (data.errors && data.errors.length > 0) {
+            errDiv.innerHTML = '<div class="alert alert-danger"><strong>错误：</strong><ul class="mb-0 mt-1">'
+                + data.errors.map(e => `<li>${e}</li>`).join('') + '</ul></div>';
+        } else {
+            errDiv.innerHTML = '';
+        }
+
+        // 警告列表
+        const warnDiv = document.getElementById('warningList');
+        if (data.warnings && data.warnings.length > 0) {
+            warnDiv.innerHTML = '<div class="alert alert-warning"><strong>警告：</strong><ul class="mb-0 mt-1">'
+                + data.warnings.map(w => `<li>${w}</li>`).join('') + '</ul></div>';
+        } else {
+            warnDiv.innerHTML = '';
+        }
+    } catch (err) {
+        document.getElementById('resultArea').style.display = 'block';
+        document.getElementById('resultBadge').innerHTML = '<span class="badge bg-danger fs-5">请求失败</span>';
+        document.getElementById('errorList').innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+        document.getElementById('simArea').style.display = 'none';
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-circle"></i> 验证表达式';
+    }
+}
+
+async function simulateExpression() {
+    const expr = document.getElementById('exprInput').value.trim();
+    if (!expr) return;
+
+    const btn = document.getElementById('btnSim');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 提交中...';
+
+    const resultDiv = document.getElementById('simResult');
+    resultDiv.innerHTML = `
+        <div class="alert alert-info">
+            <div class="spinner-border spinner-border-sm me-2"></div>
+            <strong>正在向 WQ Brain 提交模拟...</strong>
+            <br><small class="text-muted">首次登录约 10 秒，模拟 1-3 分钟。如通道被占（引擎在跑），会自动排队等待，最多 2.5 分钟。</small>
+        </div>`;
+
+    try {
+        const resp = await apiFetch('/api/simulate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                expression: expr,
+                universe: document.getElementById('simUniverse').value,
+                neutralization: document.getElementById('simNeut').value,
+                decay: parseInt(document.getElementById('simDecay').value),
+                delay: parseInt(document.getElementById('simDelay').value),
+            })
+        });
+        const data = await resp.json();
+
+        if (data.error) {
+            resultDiv.innerHTML = `<div class="alert alert-danger"><i class="bi bi-x-circle"></i> <strong>模拟失败：</strong>${data.error}</div>`;
+            return;
+        }
+
+        const s = data;
+        const passClass = (s.sharpe >= 0.85) ? 'pass' : 'fail';
+        const grade = (s.sharpe >= 1.25) ? 'A' : (s.sharpe >= 0.85) ? 'B' : (s.sharpe >= 0.5) ? 'C' : 'D';
+        const gradeColor = {A: 'success', B: 'primary', C: 'warning', D: 'danger'}[grade];
+        const cachedBadge = s.cached ? '<span class="badge bg-info ms-2">来自缓存</span>' : '<span class="badge bg-success ms-2">实时模拟</span>';
+
+        resultDiv.innerHTML = `
+            <div class="card sim-result-card ${passClass}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">模拟结果 ${cachedBadge}</h5>
+                        <span class="badge bg-${gradeColor} fs-6">评分: ${grade}</span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-2">
+                            <div class="metric-box">
+                                <div class="metric-label">IS Sharpe</div>
+                                <div class="metric-value text-${s.sharpe >= 0.85 ? 'success' : 'danger'}">${(s.sharpe || 0).toFixed(3)}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="metric-box">
+                                <div class="metric-label">IS Fitness</div>
+                                <div class="metric-value">${(s.fitness || 0).toFixed(3)}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="metric-box">
+                                <div class="metric-label">Turnover</div>
+                                <div class="metric-value">${(s.turnover || 0).toFixed(3)}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="metric-box">
+                                <div class="metric-label">Margin</div>
+                                <div class="metric-value">${(s.margin || 0).toFixed(5)}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="metric-box">
+                                <div class="metric-label">Alpha ID</div>
+                                <div class="metric-value small">${s.alpha_id || 'N/A'}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="metric-box">
+                                <div class="metric-label">状态</div>
+                                <div class="metric-value"><span class="badge bg-${s.sharpe >= 0.85 ? 'success' : 'danger'}">${s.sharpe >= 0.85 ? '通过' : '未通过'}</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+    } catch (err) {
+        resultDiv.innerHTML = `<div class="alert alert-danger">请求失败: ${err.message}</div>`;
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-lightning"></i> 开始测试';
+    }
+}
+</script>
+{% endblock %}

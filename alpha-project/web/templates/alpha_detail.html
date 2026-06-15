@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Alpha 详情{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-file-earmark-code"></i> Alpha 因子详情</h2>
+        <a href="/alphas" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> 返回列表
+        </a>
+    </div>
+
+    <!-- 表达式展示 -->
+    <div class="card mb-4">
+        <div class="card-header bg-dark text-white">
+            <i class="bi bi-code-slash"></i> FASTEXPR 表达式
+        </div>
+        <div class="card-body">
+            <pre class="expression-code mb-0"><code>{{ alpha.expression }}</code></pre>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左列：指标卡片 -->
+        <div class="col-lg-6">
+            <!-- 核心指标 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-speedometer2"></i> 核心指标</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="metric-box">
+                                <div class="metric-label">IS Sharpe</div>
+                                <div class="metric-value text-primary">{{ "%.4f"|format(alpha.is_sharpe) if alpha.is_sharpe else '-' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="metric-box">
+                                <div class="metric-label">IS Fitness</div>
+                                <div class="metric-value text-success">{{ "%.4f"|format(alpha.is_fitness) if alpha.is_fitness else '-' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="metric-box">
+                                <div class="metric-label">IS Turnover</div>
+                                <div class="metric-value text-warning">{{ "%.4f"|format(alpha.is_turnover) if alpha.is_turnover else '-' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="metric-box">
+                                <div class="metric-label">IS Margin</div>
+                                <div class="metric-value text-info">{{ "%.6f"|format(alpha.is_margin) if alpha.is_margin else '-' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="metric-box">
+                                <div class="metric-label">OOS Sharpe</div>
+                                <div class="metric-value text-danger">{{ "%.4f"|format(alpha.os_sharpe) if alpha.os_sharpe else '-' }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="metric-box">
+                                <div class="metric-label">OOS Fitness</div>
+                                <div class="metric-value text-danger">{{ "%.4f"|format(alpha.os_fitness) if alpha.os_fitness else '-' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 参数信息 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-gear"></i> 参数配置</div>
+                <div class="card-body">
+                    <table class="table table-sm mb-0">
+                        <tr><th>Alpha ID</th><td><code>{{ alpha.alpha_id or '-' }}</code></td></tr>
+                        <tr><th>验证阶段</th><td><span class="badge bg-primary">{{ alpha.stage or '-' }}</span></td></tr>
+                        <tr><th>Universe</th><td><span class="badge bg-info text-dark">{{ alpha.universe or '-' }}</span></td></tr>
+                        <tr><th>中性化</th><td>{{ alpha.neutralization or '-' }}</td></tr>
+                        <tr><th>Decay</th><td>{{ alpha.decay if alpha.decay is not none else '-' }}</td></tr>
+                        <tr><th>Delay</th><td>{{ alpha.delay if alpha.delay is not none else '-' }}</td></tr>
+                        <tr><th>Truncation</th><td>{{ alpha.truncation if alpha.truncation is not none else '-' }}</td></tr>
+                        <tr><th>数据集</th><td>{{ alpha.dataset_type or '-' }}</td></tr>
+                        <tr><th>Fingerprint</th><td><code>{{ alpha.fingerprint or '-' }}</code></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右列：归因 + 字段 -->
+        <div class="col-lg-6">
+            <!-- 归因分析 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-diagram-3"></i> 归因分析</div>
+                <div class="card-body">
+                    {% if attribution %}
+                    <table class="table table-sm mb-0">
+                        {% for key, value in attribution.items() %}
+                        <tr>
+                            <th>{{ key }}</th>
+                            <td>{{ value }}</td>
+                        </tr>
+                        {% endfor %}
+                    </table>
+                    {% else %}
+                    <p class="text-muted mb-0">暂无归因数据</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 使用的字段 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-database"></i> 使用的字段</div>
+                <div class="card-body">
+                    {% if alpha.field1 or alpha.field2 or alpha.field3 %}
+                    <ul class="list-group list-group-flush">
+                        {% if alpha.field1 %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Field 1</span><code>{{ alpha.field1 }}</code>
+                        </li>
+                        {% endif %}
+                        {% if alpha.field2 %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Field 2</span><code>{{ alpha.field2 }}</code>
+                        </li>
+                        {% endif %}
+                        {% if alpha.field3 %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Field 3</span><code>{{ alpha.field3 }}</code>
+                        </li>
+                        {% endif %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">LLM 生成 / 无明确字段</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 模板信息 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-file-earmark-code"></i> 模板</div>
+                <div class="card-body">
+                    <pre class="template-code mb-0"><code>{{ alpha.template or '-' }}</code></pre>
+                </div>
+            </div>
+
+            <!-- 时间信息 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-clock"></i> 时间信息</div>
+                <div class="card-body">
+                    <table class="table table-sm mb-0">
+                        <tr><th>创建时间</th><td>{{ alpha.created_at or '-' }}</td></tr>
+                        <tr><th>更新时间</th><td>{{ alpha.updated_at or '-' }}</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

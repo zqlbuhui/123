@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block title %}策略引擎{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-diagram-3"></i> 策略引擎 — 八种运行模式</h2>
+
+    <!-- 策略模式引擎概述 -->
+    <div class="card mb-4 border-primary">
+        <div class="card-body">
+            <p class="mb-2">系统采用<strong>策略模式（Strategy Pattern）</strong>统一调度八种运行模式。
+            每种模式封装独立的搜索/优化逻辑，通过 <code>ModeDispatcher</code> 统一分发。
+            运行命令：<code>python 5.23.py [mode]</code></p>
+            <p class="mb-0 text-muted">Pipeline 模式自动串联 Generate → Sweep → Tune → Mutate → Evolve，实现全自主搜索。</p>
+        </div>
+    </div>
+
+    <!-- 八种模式卡片 -->
+    <div class="row g-4">
+
+        <!-- Generate -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-lightning-charge-fill"></i> Generate 模式</span>
+                    <span class="badge bg-light text-dark">每轮必跑</span>
+                </div>
+                <div class="card-body">
+                    <h6>主搜索引擎</h6>
+                    <p>基于模板池 + 字段组合自动生成 FASTEXPR 表达式，通过四阶段流水线筛选。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>核心流程：</strong>
+                            <ol class="small mt-1">
+                                <li>SmartFieldSelector 智能选择字段（类别配对 + 冷门探索）</li>
+                                <li>KnowledgeBase UCB 采样选择模板</li>
+                                <li>Stage 1: AST 静态检查（零 API 消耗）</li>
+                                <li>Stage 2: IS 模拟 → S1 阈值筛选 → S2 包装</li>
+                                <li>Stage 3: OOS 衰减验证（Sharpe + Fitness 双重检查）</li>
+                                <li>Stage 4: 归因 + SQLite 持久化</li>
+                            </ol>
+                        </div>
+                        <div class="detail-section">
+                            <strong>自适应阈值：</strong>
+                            <span class="badge bg-info text-dark">目标发现率 5%</span>
+                            <span class="badge bg-warning text-dark">S1: 0.06 → S2: 0.50 → Final: 0.85</span>
+                        </div>
+                        <div class="detail-section mt-2">
+                            <strong>增强特性：</strong>
+                            <span class="badge bg-secondary">多周期配对</span>
+                            <span class="badge bg-secondary">交叉育种</span>
+                            <span class="badge bg-secondary">多样性惩罚</span>
+                            <span class="badge bg-secondary">LLM 灵感注入</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>run_generate_mode()</code> | line 4960 | ~1100 行
+                </div>
+            </div>
+        </div>
+
+        <!-- Sweep -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-broadcast"></i> Sweep 模式</span>
+                    <span class="badge bg-light text-dark">每轮必跑</span>
+                </div>
+                <div class="card-body">
+                    <h6>参数扫荡</h6>
+                    <p>对 Top20 种子因子进行参数组合测试：中性化阶梯 × Decay × Truncation。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>扫荡维度：</strong>
+                            <table class="table table-sm mt-1">
+                                <tr><td>Universe</td><td>TOP500, TOP1000, TOP3000</td></tr>
+                                <tr><td>中性化</td><td>SUBINDUSTRY, INDUSTRY, SECTOR</td></tr>
+                                <tr><td>Decay</td><td>10, 20, 50, 80</td></tr>
+                                <tr><td>Truncation</td><td>0.05, 0.08, 0.10</td></tr>
+                            </table>
+                        </div>
+                        <div class="detail-section">
+                            <strong>策略：</strong>每个种子 × N 种参数组合 → 取最优参数更新种子
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>run_sweep_mode()</code> | line 5065
+                </div>
+            </div>
+        </div>
+
+        <!-- Tune -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-sliders"></i> Tune 模式</span>
+                    <span class="badge bg-dark">每 3 轮</span>
+                </div>
+                <div class="card-body">
+                    <h6>参数调优</h6>
+                    <p>对已有因子进行系统化调优：极值处理 → 中性化递进 → Decay 校准 → 组合最优。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>四阶段调优：</strong>
+                            <ol class="small mt-1">
+                                <li><strong>Phase 1:</strong> rank() 包裹 + 截断调整（0.05/0.08/0.10）</li>
+                                <li><strong>Phase 2:</strong> 中性化阶梯（NONE → MARKET → SECTOR → INDUSTRY → SUBINDUSTRY）</li>
+                                <li><strong>Phase 3:</strong> Decay 校准（仅换手率 > 0.30 时触发）</li>
+                                <li><strong>Phase 4:</strong> P1 最优表达式 × P2 最优中性化 组合测试</li>
+                            </ol>
+                        </div>
+                        <div class="detail-section">
+                            <strong>目标：</strong>
+                            <span class="badge bg-warning text-dark">Sharpe ≥ 0.50</span>
+                            <span class="badge bg-warning text-dark">Fitness ≤ 0.60</span>
+                            <span class="badge bg-warning text-dark">Turnover ≤ 0.60</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>run_tune_mode()</code> | line 5304 | ~340 行
+                </div>
+            </div>
+        </div>
+
+        <!-- Mutate -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-shuffle"></i> Mutate 模式</span>
+                    <span class="badge bg-light text-dark">每 5 轮</span>
+                </div>
+                <div class="card-body">
+                    <h6>字段变异</h6>
+                    <p>基于已有成功因子的结构，替换同类字段生成新因子变体。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>变异策略：</strong>
+                            <ul class="small mt-1">
+                                <li><strong>同子类别替换：</strong>分析字段类别（value/growth/quality/momentum），用同类字段替换</li>
+                                <li><strong>跨子类别组合：</strong>value×quality、momentum×value 等跨类别组合</li>
+                                <li><strong>字段缓存联动：</strong>从 fields_cache_analyst4.json 的 grouped 结构中选取</li>
+                            </ul>
+                        </div>
+                        <div class="detail-section">
+                            <strong>输入：</strong>种子 CSV 中的 Top 因子
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>run_mutate_mode()</code> | line 5173
+                </div>
+            </div>
+        </div>
+
+        <!-- Evolve -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-bezier2"></i> Evolve 模式</span>
+                    <span class="badge bg-dark">每 5 轮</span>
+                </div>
+                <div class="card-body">
+                    <h6>结构进化</h6>
+                    <p>通过 wrapper 包装和组合进化探索高阶因子结构。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>进化策略：</strong>
+                            <ul class="small mt-1">
+                                <li><strong>Wrapper 包装：</strong>rank(x), signed_power(x, 2), trade_when(cond, x, -x)</li>
+                                <li><strong>双层组合：</strong>两个优秀因子的加减乘除组合</li>
+                                <li><strong>结构多样性：</strong>fingerprint 去重，避免同构因子</li>
+                            </ul>
+                        </div>
+                        <div class="detail-section">
+                            <strong>输入：</strong>漏斗 CSV 中 Sharpe 最高的 Top 因子
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>run_evolve_mode()</code> | line 5239
+                </div>
+            </div>
+        </div>
+
+        <!-- Pipeline -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-arrow-repeat"></i> Pipeline 模式</span>
+                    <span class="badge bg-light text-dark">用户选择</span>
+                </div>
+                <div class="card-body">
+                    <h6>全自主流水线</h6>
+                    <p>自动串联 Generate → Sweep → Tune → Mutate → Evolve 五种模式，实现无人值守的全自动搜索。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>执行流程：</strong>
+                            <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                                <span class="badge bg-primary">Generate</span>
+                                <span>→</span>
+                                <span class="badge bg-success">Sweep</span>
+                                <span>→</span>
+                                <span class="badge bg-warning text-dark">Tune</span>
+                                <span>→</span>
+                                <span class="badge bg-danger">Mutate</span>
+                                <span>→</span>
+                                <span class="badge bg-info text-dark">Evolve</span>
+                            </div>
+                        </div>
+                        <div class="detail-section mt-2">
+                            <strong>智能调度：</strong>Tune 每 3 轮触发，Mutate/Evolve 每 5 轮触发
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>run_pipeline_mode()</code> | line 5648
+                </div>
+            </div>
+        </div>
+
+        <!-- Retry OOS -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-arrow-clockwise"></i> Retry OOS 模式</span>
+                    <span class="badge bg-light text-dark">用户选择</span>
+                </div>
+                <div class="card-body">
+                    <h6>OOS 重试队列</h6>
+                    <p>重试待验证队列中的 OOS 数据。严格模式下数据不可用时标记为 PENDING，后续自动重试。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>机制：</strong>
+                            <ul class="small mt-1">
+                                <li>OOS_STRICT_MODE = True：数据不可用时不盲目放行</li>
+                                <li>待重试队列持久化到 pending_oos_*.json</li>
+                                <li>超过最大重试次数（10 次）自动清除</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>retry_pending_oos()</code> | line 4227
+                </div>
+            </div>
+        </div>
+
+        <!-- Migrate -->
+        <div class="col-lg-6">
+            <div class="card mode-card h-100">
+                <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-database-add"></i> Migrate 模式</span>
+                    <span class="badge bg-light text-dark">用户选择</span>
+                </div>
+                <div class="card-body">
+                    <h6>CSV → SQLite 迁移</h6>
+                    <p>将现有 CSV 文件（漏斗 + 种子）一键迁移到 SQLite 数据库，统一数据源。</p>
+                    <div class="mode-detail">
+                        <div class="detail-section">
+                            <strong>迁移内容：</strong>
+                            <ul class="small mt-1">
+                                <li>alpha_funnel_analyst4.csv → alphas 表</li>
+                                <li>alpha_seeds_fundamental6.csv → alphas 表</li>
+                                <li>自动计算归因（signal_type, field_category, decay_regime）</li>
+                                <li>自动计算 expression fingerprint</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-muted small">
+                    <code>migrate_csv_to_db()</code> | line 3335
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 四段式流水线详解 -->
+    <div class="card mt-4">
+        <div class="card-header bg-dark text-white">
+            <i class="bi bi-funnel"></i> 四段式流水线详解（每个 Alpha 必经之路）
+        </div>
+        <div class="card-body">
+            <div class="pipeline-stages">
+                <div class="pipeline-stage">
+                    <div class="stage-badge bg-secondary">Stage 1</div>
+                    <div class="stage-info">
+                        <h5>静态检查</h5>
+                        <p>AST 递归下降解析器<br>语法校验 + 未来函数检测<br>量纲分析 + 嵌套深度<br><strong class="text-success">零 API 消耗</strong></p>
+                    </div>
+                </div>
+                <div class="pipeline-arrow">→</div>
+                <div class="pipeline-stage">
+                    <div class="stage-badge bg-warning text-dark">Stage 2</div>
+                    <div class="stage-info">
+                        <h5>IS 模拟</h5>
+                        <p>样本内回测<br>S1 阈值筛选 (Sharpe ≥ 0.06)<br>S2 包装验证 (Sharpe ≥ 0.50)<br><strong>每个因子 1 次 API</strong></p>
+                    </div>
+                </div>
+                <div class="pipeline-arrow">→</div>
+                <div class="pipeline-stage">
+                    <div class="stage-badge bg-primary">Stage 3</div>
+                    <div class="stage-info">
+                        <h5>OOS 验证</h5>
+                        <p>样本外数据回测<br>Sharpe 衰减检查<br>Fitness 衰减检查<br><strong>双重衰减验证</strong></p>
+                    </div>
+                </div>
+                <div class="pipeline-arrow">→</div>
+                <div class="pipeline-stage">
+                    <div class="stage-badge bg-success">Stage 4</div>
+                    <div class="stage-info">
+                        <h5>归因持久化</h5>
+                        <p>信号类型分类<br>字段类别归因<br>SQLite + CSV 双写<br><strong>零 API 消耗</strong></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

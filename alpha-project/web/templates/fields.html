@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}字段统计{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-database"></i> 字段统计</h2>
+
+    <div class="row g-4">
+        <!-- 字段使用次数图表 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> 字段使用次数 (Top 20)</div>
+                <div class="card-body">
+                    <canvas id="fieldUsageChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 字段 Sharpe 对比 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-graph-up"></i> 字段平均 Sharpe (Top 20)</div>
+                <div class="card-body">
+                    <canvas id="fieldSharpeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 字段详情表格 -->
+    <div class="card mt-4">
+        <div class="card-header"><i class="bi bi-table"></i> 字段详情</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>#</th>
+                            <th>字段名</th>
+                            <th>使用次数</th>
+                            <th>平均 Sharpe</th>
+                            <th>最高 Sharpe</th>
+                            <th>平均 Fitness</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in field_stats %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><code>{{ f.field }}</code></td>
+                            <td>{{ f.cnt }}</td>
+                            <td>
+                                <span class="badge {% if f.avg_sharpe >= 0.85 %}bg-success{% elif f.avg_sharpe >= 0.5 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ "%.2f"|format(f.avg_sharpe) if f.avg_sharpe else '-' }}
+                                </span>
+                            </td>
+                            <td><span class="badge bg-success">{{ "%.2f"|format(f.max_sharpe) if f.max_sharpe else '-' }}</span></td>
+                            <td>{{ "%.2f"|format(f.avg_fitness) if f.avg_fitness else '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+apiFetch('/api/field-usage')
+    .then(r => r.json())
+    .then(data => {
+        const labels = data.map(d => d.field.slice(0, 20));
+        // 使用次数图
+        new Chart(document.getElementById('fieldUsageChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '使用次数',
+                    data: data.map(d => d.cnt),
+                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                indexAxis: 'y',
+                plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true } }
+            }
+        });
+        // 平均 Sharpe 图
+        new Chart(document.getElementById('fieldSharpeChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '平均 Sharpe',
+                    data: data.map(d => d.avg_sharpe),
+                    backgroundColor: 'rgba(255, 99, 132, 0.6)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                indexAxis: 'y',
+                plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true } }
+            }
+        });
+    });
+</script>
+{% endblock %}

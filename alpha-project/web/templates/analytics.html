@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}数据分析{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-bar-chart-line"></i> 数据分析</h2>
+
+    <!-- 第一行：散点图 -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-scatter-chart"></i> Sharpe vs Fitness</div>
+                <div class="card-body">
+                    <canvas id="sharpeFitnessChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-scatter-chart"></i> Sharpe vs Turnover</div>
+                <div class="card-body">
+                    <canvas id="sharpeTurnoverChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 第二行：分布图 -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-pie-chart"></i> 信号类型分布</div>
+                <div class="card-body">
+                    <canvas id="signalTypeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-pie-chart"></i> 衰减状态分布</div>
+                <div class="card-body">
+                    <canvas id="decayRegimeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-pie-chart"></i> 中性化方式分布</div>
+                <div class="card-body">
+                    <canvas id="neutralizationChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 第三行：字段对统计 -->
+    <div class="row g-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> 字段对统计 (Top 20)</div>
+                <div class="card-body">
+                    <canvas id="fieldPairsChart" style="max-height: 400px;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COLORS = [
+    'rgba(255, 99, 132, 0.7)', 'rgba(54, 162, 235, 0.7)',
+    'rgba(255, 206, 86, 0.7)', 'rgba(75, 192, 192, 0.7)',
+    'rgba(153, 102, 255, 0.7)', 'rgba(255, 159, 64, 0.7)',
+    'rgba(199, 199, 199, 0.7)', 'rgba(83, 102, 255, 0.7)',
+    'rgba(255, 99, 255, 0.7)', 'rgba(99, 255, 132, 0.7)'
+];
+
+// Sharpe vs Fitness 散点图
+apiFetch('/api/sharpe-vs-fitness')
+    .then(r => r.json())
+    .then(data => {
+        const stageColors = {'Stage_1': COLORS[0], 'Stage_2': COLORS[1],
+                             'Stage_3': COLORS[2], 'Stage_4': COLORS[3]};
+        const datasets = {};
+        data.forEach(d => {
+            const s = d.stage || 'unknown';
+            if (!datasets[s]) datasets[s] = [];
+            datasets[s].push({x: d.is_sharpe, y: d.is_fitness});
+        });
+        new Chart(document.getElementById('sharpeFitnessChart'), {
+            type: 'scatter',
+            data: {
+                datasets: Object.entries(datasets).map(([label, points], i) => ({
+                    label, data: points,
+                    backgroundColor: stageColors[label] || COLORS[i % COLORS.length],
+                    pointRadius: 6
+                }))
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: { title: { display: true, text: 'IS Sharpe' } },
+                    y: { title: { display: true, text: 'IS Fitness' } }
+                }
+            }
+        });
+    });
+
+// Sharpe vs Turnover 散点图
+apiFetch('/api/sharpe-vs-turnover')
+    .then(r => r.json())
+    .then(data => {
+        const stageColors = {'Stage_1': COLORS[0], 'Stage_2': COLORS[1],
+                             'Stage_3': COLORS[2], 'Stage_4': COLORS[3]};
+        const datasets = {};
+        data.forEach(d => {
+            const s = d.stage || 'unknown';
+            if (!datasets[s]) datasets[s] = [];
+            datasets[s].push({x: d.is_sharpe, y: d.is_turnover});
+        });
+        new Chart(document.getElementById('sharpeTurnoverChart'), {
+            type: 'scatter',
+            data: {
+                datasets: Object.entries(datasets).map(([label, points], i) => ({
+                    label, data: points,
+                    backgroundColor: stageColors[label] || COLORS[i % COLORS.length],
+                    pointRadius: 6
+                }))
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: { title: { display: true, text: 'IS Sharpe' } },
+                    y: { title: { display: true, text: 'IS Turnover' } }
+                }
+            }
+        });
+    });
+
+// 信号类型分布
+apiFetch('/api/signal-types')
+    .then(r => r.json())
+    .then(data => {
+        new Chart(document.getElementById('signalTypeChart'), {
+            type: 'doughnut',
+            data: { labels: data.labels, datasets: [{ data: data.data, backgroundColor: COLORS }] },
+            options: { responsive: true }
+        });
+    });
+
+// 衰减状态分布
+apiFetch('/api/decay-regimes')
+    .then(r => r.json())
+    .then(data => {
+        new Chart(document.getElementById('decayRegimeChart'), {
+            type: 'doughnut',
+            data: { labels: data.labels, datasets: [{ data: data.data, backgroundColor: COLORS }] },
+            options: { responsive: true }
+        });
+    });
+
+// 中性化方式分布
+apiFetch('/api/neutralization-distribution')
+    .then(r => r.json())
+    .then(data => {
+        new Chart(document.getElementById('neutralizationChart'), {
+            type: 'doughnut',
+            data: { labels: data.labels, datasets: [{ data: data.data, backgroundColor: COLORS }] },
+            options: { responsive: true }
+        });
+    });
+
+// 字段对统计柱状图
+apiFetch('/api/field-pairs')
+    .then(r => r.json())
+    .then(data => {
+        const labels = data.map(d => (d.field1 || '').slice(0, 15) + ' + ' + (d.field2 || '').slice(0, 15));
+        new Chart(document.getElementById('fieldPairsChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Alpha 数量',
+                    data: data.map(d => d.cnt),
+                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }, {
+                    label: '平均 Sharpe',
+                    data: data.map(d => d.avg_sharpe),
+                    backgroundColor: 'rgba(255, 99, 132, 0.6)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1,
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: true, title: { display: true, text: '数量' } },
+                    y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'Sharpe' }, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

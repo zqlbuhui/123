@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}测试历史{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-clock-history"></i> 测试历史</h2>
+
+    <!-- 统计卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-primary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-primary"><i class="bi bi-database"></i></div>
+                    <div class="stat-value" id="totalCount">-</div>
+                    <div class="stat-label">总测试数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-check-circle"></i></div>
+                    <div class="stat-value" id="positiveCount">-</div>
+                    <div class="stat-label">Sharpe > 0</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-warning">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-warning"><i class="bi bi-trophy"></i></div>
+                    <div class="stat-value" id="highCount">-</div>
+                    <div class="stat-label">Sharpe ≥ 0.85</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-graph-up"></i></div>
+                    <div class="stat-value" id="avgSharpe">-</div>
+                    <div class="stat-label">平均 Sharpe</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-danger">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-danger"><i class="bi bi-x-circle"></i></div>
+                    <div class="stat-value" id="negativeCount">-</div>
+                    <div class="stat-label">Sharpe ≤ 0</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card stat-card border-secondary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-secondary"><i class="bi bi-percent"></i></div>
+                    <div class="stat-value" id="successRate">-</div>
+                    <div class="stat-label">通过率</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图表行 -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> Sharpe 分布</div>
+                <div class="card-body">
+                    <canvas id="historySharpeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-scatter-chart"></i> Sharpe vs Turnover</div>
+                <div class="card-body">
+                    <canvas id="historyScatterChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 数据来源说明 -->
+    <div class="card mb-4 border-info">
+        <div class="card-body">
+            <p class="mb-1"><i class="bi bi-info-circle"></i>
+            测试历史来自 <code>sim_cache_analyst4.json</code>，记录了所有通过 API 回测的模拟结果（包括未通过筛选的）。
+            与 Alpha 列表页的区别：列表页只展示通过四阶段筛选并入库的因子，这里展示所有曾经测试过的。</p>
+            <p class="mb-0 text-muted">
+                检查点记录: 已测试 <strong>198</strong> 个表达式 | 已运行 <strong>56</strong> 代 |
+                缓存命中 <strong id="cacheHitRate">-</strong>
+            </p>
+        </div>
+    </div>
+
+    <!-- 测试记录表格 -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-table"></i> 模拟缓存记录</span>
+            <div class="d-flex gap-2 align-items-center">
+                <input type="text" id="historySearch" class="form-control form-control-sm" style="width:200px;"
+                       placeholder="搜索表达式..." oninput="filterHistoryBySearch()">
+                <button class="btn btn-sm btn-outline-success" onclick="filterTable('positive')">Sharpe > 0</button>
+                <button class="btn btn-sm btn-outline-warning" onclick="filterTable('high')">Sharpe ≥ 0.85</button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="filterTable('all')">全部</button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
+                <table class="table table-hover table-striped table-sm mb-0" id="historyTable">
+                    <thead class="table-dark sticky-top">
+                        <tr>
+                            <th>#</th>
+                            <th>Alpha ID</th>
+                            <th>表达式 (Cache Key)</th>
+                            <th>Sharpe</th>
+                            <th>Fitness</th>
+                            <th>Turnover</th>
+                            <th>Margin</th>
+                            <th>OOS Sharpe</th>
+                            <th>缓存时间</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer text-muted small">
+            <i class="bi bi-terminal"></i> 数据来源: sim_cache_analyst4.json |
+            点击行可查看完整表达式
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allData = [];
+
+async function loadHistory() {
+    const resp = await apiFetch('/api/sim-cache');
+    allData = await resp.json();
+
+    // 统计
+    const total = allData.length;
+    const positive = allData.filter(d => d.sharpe > 0).length;
+    const high = allData.filter(d => d.sharpe >= 0.85).length;
+    const negative = allData.filter(d => d.sharpe <= 0).length;
+    const avgSharpe = total > 0
+        ? (allData.reduce((s, d) => s + (d.sharpe || 0), 0) / total) : 0;
+
+    document.getElementById('totalCount').textContent = total;
+    document.getElementById('positiveCount').textContent = positive;
+    document.getElementById('highCount').textContent = high;
+    document.getElementById('negativeCount').textContent = negative;
+    document.getElementById('avgSharpe').textContent = avgSharpe.toFixed(4);
+    document.getElementById('successRate').textContent =
+        total > 0 ? (positive / total * 100).toFixed(1) + '%' : '-';
+    document.getElementById('cacheHitRate').textContent =
+        total + ' 条（缓存避免重复 API 请求）';
+
+    // 渲染表格
+    renderTable(allData);
+
+    // Sharpe 分布图
+    const buckets = {};
+    allData.forEach(d => {
+        if (d.sharpe != null) {
+            const b = Math.round(d.sharpe * 4) / 4;
+            buckets[b] = (buckets[b] || 0) + 1;
+        }
+    });
+    const labels = Object.keys(buckets).sort((a, b) => a - b);
+    new Chart(document.getElementById('historySharpeChart'), {
+        type: 'bar',
+        data: {
+            labels: labels.map(l => parseFloat(l).toFixed(2)),
+            datasets: [{
+                label: '测试数量',
+                data: labels.map(l => buckets[l]),
+                backgroundColor: 'rgba(54,162,235,0.6)',
+                borderColor: 'rgba(54,162,235,1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { title: { display: true, text: 'Sharpe Ratio' } },
+                y: { beginAtZero: true, title: { display: true, text: '数量' } }
+            }
+        }
+    });
+
+    // 散点图
+    const scatterData = allData
+        .filter(d => d.sharpe != null && d.turnover != null)
+        .map(d => ({
+            x: d.sharpe,
+            y: d.turnover,
+            label: d.alpha_id
+        }));
+    new Chart(document.getElementById('historyScatterChart'), {
+        type: 'scatter',
+        data: {
+            datasets: [{
+                label: '测试结果',
+                data: scatterData,
+                backgroundColor: scatterData.map(d =>
+                    d.x >= 0.85 ? 'rgba(25,135,84,0.7)' :
+                    d.x > 0 ? 'rgba(54,162,235,0.7)' : 'rgba(220,53,69,0.5)'
+                ),
+                pointRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { title: { display: true, text: 'Sharpe' } },
+                y: { title: { display: true, text: 'Turnover' }, beginAtZero: true }
+            }
+        }
+    });
+}
+
+function renderTable(data) {
+    const tbody = document.querySelector('#historyTable tbody');
+    tbody.innerHTML = '';
+    data.forEach((d, i) => {
+        const sh = d.sharpe;
+        const badgeClass = sh >= 0.85 ? 'bg-success' : sh > 0 ? 'bg-primary' : sh > -1 ? 'bg-warning text-dark' : 'bg-danger';
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${i + 1}</td>
+            <td><code>${d.alpha_id || '-'}</code></td>
+            <td class="expr-cell" title="${d.cache_key || ''}">${(d.cache_key || '').slice(0, 50)}</td>
+            <td><span class="badge ${badgeClass}">${sh != null ? sh.toFixed(4) : '-'}</span></td>
+            <td>${d.fitness != null ? d.fitness.toFixed(4) : '-'}</td>
+            <td>${d.turnover != null ? d.turnover.toFixed(4) : '-'}</td>
+            <td>${d.margin != null ? d.margin.toFixed(6) : '-'}</td>
+            <td>${d.os_sharpe != null ? d.os_sharpe.toFixed(4) : '-'}</td>
+            <td><small>${d.cached_at || '-'}</small></td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function filterTable(mode) {
+    let filtered = allData;
+    if (mode === 'positive') filtered = allData.filter(d => d.sharpe > 0);
+    else if (mode === 'high') filtered = allData.filter(d => d.sharpe >= 0.85);
+    // 应用搜索
+    const keyword = document.getElementById('historySearch').value.toLowerCase();
+    if (keyword) filtered = filtered.filter(d => (d.cache_key || '').toLowerCase().includes(keyword));
+    renderTable(filtered);
+}
+
+function filterHistoryBySearch() {
+    const keyword = document.getElementById('historySearch').value.toLowerCase();
+    if (!keyword) { renderTable(allData); return; }
+    renderTable(allData.filter(d => (d.cache_key || '').toLowerCase().includes(keyword)));
+}
+
+loadHistory();
+</script>
+{% endblock %}

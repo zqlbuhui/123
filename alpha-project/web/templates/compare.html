@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Alpha 对比{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-columns-gap"></i> Alpha 对比分析</h2>
+
+    <!-- 选择器 -->
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-plus-circle"></i> 选择要对比的 Alpha（2-5 个）</div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-8">
+                    <select id="alphaSelect" class="form-select" multiple size="4"
+                            style="max-height: 150px;">
+                        {% for a in all_alphas %}
+                        <option value="{{ a.id }}" {{ 'selected' if a.id in alphas|map(attribute='id')|list }}>
+                            #{{ a.id }} | Sharpe={{ (a.is_sharpe or 0)|round(2) }} | {{ (a.expression or '')[:80] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">按住 Ctrl 多选</small>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary w-100" onclick="loadCompare()">
+                        <i class="bi bi-bar-chart"></i> 对比选中 Alpha
+                    </button>
+                    <a href="/compare" class="btn btn-outline-secondary w-100 mt-2">清空</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 对比结果 -->
+    <div id="compareArea" style="display: {{ 'block' if alphas else 'none' }};">
+        {% if alphas %}
+        <!-- 指标对比表 -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-table"></i> 核心指标对比
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered compare-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>指标</th>
+                                {% for a in alphas %}
+                                <th class="text-center">#{{ a.id }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>IS Sharpe</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center {% if a.is_sharpe == alphas|map(attribute='is_sharpe')|max %}compare-metric-best{% endif %}">
+                                    {{ (a.is_sharpe or 0)|round(3) }}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>IS Fitness</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center {% if a.is_fitness == alphas|map(attribute='is_fitness')|max %}compare-metric-best{% endif %}">
+                                    {{ (a.is_fitness or 0)|round(3) }}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>IS Turnover</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ (a.is_turnover or 0)|round(3) }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>IS Margin</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ (a.is_margin or 0)|round(5) }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>OOS Sharpe</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ (a.os_sharpe or 0)|round(3) }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>OOS Fitness</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ (a.os_fitness or 0)|round(3) }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>Universe</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ a.universe or '-' }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>Neutralization</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ a.neutralization or '-' }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>Decay / Delay</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ a.decay or 0 }} / {{ a.delay or 1 }}</td>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <td><strong>Stage</strong></td>
+                                {% for a in alphas %}
+                                <td class="text-center">{{ a.stage or '-' }}</td>
+                                {% endfor %}
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 表达式对比 -->
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-code-slash"></i> 表达式对比</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for a in alphas %}
+                    <div class="col-md-{{ [12 // alphas|length, 6]|max }}">
+                        <div class="card">
+                            <div class="card-header bg-dark text-white d-flex justify-content-between">
+                                <span>#{{ a.id }}</span>
+                                <span class="badge bg-{{ 'success' if (a.is_sharpe or 0) >= 1.25 else 'warning' if (a.is_sharpe or 0) >= 0.85 else 'danger' }}">
+                                    Sharpe {{ (a.is_sharpe or 0)|round(2) }}
+                                </span>
+                            </div>
+                            <div class="expression-code" style="font-size:0.78rem;">{{ a.expression or '' }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 雷达图 -->
+        <div class="card">
+            <div class="card-header"><i class="bi bi-diagram-3"></i> 多维雷达图</div>
+            <div class="card-body">
+                <div style="max-width: 500px; margin: 0 auto;">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadCompare() {
+    const select = document.getElementById('alphaSelect');
+    const ids = Array.from(select.selectedOptions).map(o => o.value).filter(Boolean);
+    if (ids.length < 2) { showToast('请至少选择 2 个 Alpha', 'warning'); return; }
+    if (ids.length > 5) { showToast('最多选择 5 个 Alpha', 'warning'); return; }
+    window.location.href = '/compare?ids=' + ids.join(',');
+}
+
+{% if alphas %}
+// 雷达图
+const ctx = document.getElementById('radarChart');
+if (ctx) {
+    const alphas = {{ alphas|tojson }};
+    const colors = ['rgba(13,110,253,0.6)', 'rgba(25,135,84,0.6)', 'rgba(255,193,7,0.6)',
+                    'rgba(220,53,69,0.6)', 'rgba(111,66,193,0.6)'];
+    new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['IS Sharpe', 'IS Fitness', 'OOS Sharpe', 'OOS Fitness', 'Margin*1000'],
+            datasets: alphas.map((a, i) => ({
+                label: `#${a.id}`,
+                data: [
+                    (a.is_sharpe || 0),
+                    (a.is_fitness || 0),
+                    (a.os_sharpe || 0),
+                    (a.os_fitness || 0),
+                    (a.is_margin || 0) * 1000
+                ],
+                borderColor: colors[i % colors.length],
+                backgroundColor: colors[i % colors.length].replace('0.6', '0.1'),
+                borderWidth: 2,
+                pointRadius: 3,
+            }))
+        },
+        options: {
+            responsive: true,
+            scales: {
+                r: { beginAtZero: true, ticks: { font: { size: 10 } } }
+            },
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+}
+{% endif %}
+</script>
+{% endblock %}

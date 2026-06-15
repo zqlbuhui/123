@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}知识库{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-brain"></i> UCB 知识库浏览器</h2>
+
+    <!-- 概述 -->
+    <div class="card mb-4 border-info">
+        <div class="card-body">
+            <p class="mb-1">知识库采用 <strong>UCB（Upper Confidence Bound）</strong>探索-利用策略，
+            记录每个模板、字段、参数组合的历史表现，通过 Softmax 采样（temperature=0.25）偏好高分选项，
+            同时用 UCB 探索奖励鼓励尝试低频选项。</p>
+            <p class="mb-0 text-muted">
+                总采样次数: <strong>{{ kb.get('total_samples', 0) }}</strong> |
+                EMA 学习率: <strong>α = max(0.7/(1+attempts×0.03), 0.03)</strong>
+            </p>
+        </div>
+    </div>
+
+    <!-- 图表行 -->
+    <div class="row g-4 mb-4">
+        <!-- 模板得分 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-file-earmark-code"></i> 模板 UCB 得分 (Top 15)</div>
+                <div class="card-body">
+                    <canvas id="templateChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- 截面算子得分 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-diagram-2"></i> 截面算子得分</div>
+                <div class="card-body">
+                    <canvas id="csOpsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- 窗口期得分 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-calendar-range"></i> 窗口期 (Days) 得分</div>
+                <div class="card-body">
+                    <canvas id="daysChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- 衰减参数得分 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-graph-down"></i> 衰减参数 (Decay) 得分</div>
+                <div class="card-body">
+                    <canvas id="decaysChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- 参数组合得分 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-sliders"></i> 参数组合得分</div>
+                <div class="card-body">
+                    <canvas id="paramCombosChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- 子组得分 -->
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-layers"></i> 子组 (Subgroup) 得分</div>
+                <div class="card-body">
+                    <canvas id="subgroupsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 字段 UCB 得分表格 -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-database"></i> 字段 UCB 得分 (Top 50)</span>
+            <input type="text" id="fieldSearch" class="form-control form-control-sm w-auto"
+                   placeholder="搜索字段..." oninput="filterTable('fieldSearch', 'fieldsTable')">
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0" id="fieldsTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>#</th>
+                            <th>字段名</th>
+                            <th>UCB 得分</th>
+                            <th>Hits</th>
+                            <th>Attempts</th>
+                            <th>命中率</th>
+                            <th>最后使用</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 知识库结构说明 -->
+    <div class="card">
+        <div class="card-header bg-dark text-white">
+            <i class="bi bi-info-circle"></i> 知识库结构说明
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <h6>UCB 公式</h6>
+                    <pre class="bg-light p-2 rounded">score = entry.score + exploration_bonus × √(ln(N) / n)
+# exploration_bonus = 0.3
+# temperature = 0.25 (Softmax 采样)</pre>
+                    <h6 class="mt-3">EMA 更新</h6>
+                    <pre class="bg-light p-2 rounded">α = max(0.7 / (1 + attempts × 0.03), 0.03)
+score = score × (1 - α) + new_value × α</pre>
+                </div>
+                <div class="col-md-6">
+                    <h6>知识库维度</h6>
+                    <ul class="small">
+                        <li><strong>templates</strong> — 25 个模板的得分和使用统计</li>
+                        <li><strong>fields</strong> — 436 个字段的 UCB 得分</li>
+                        <li><strong>cs_ops</strong> — 5 个截面算子（rank/zscore/normalize/...）</li>
+                        <li><strong>days</strong> — 6 个窗口期选项（5/10/20/60/120/240）</li>
+                        <li><strong>decays</strong> — 3 个衰减参数（4/10/20）</li>
+                        <li><strong>param_combos</strong> — 4 个参数组合</li>
+                        <li><strong>subgroups</strong> — 3 个子组</li>
+                        <li><strong>thresholds</strong> — 4 个阈值选项</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COLORS = [
+    'rgba(13,110,253,0.7)', 'rgba(25,135,84,0.7)', 'rgba(255,193,7,0.7)',
+    'rgba(220,53,69,0.7)', 'rgba(13,202,240,0.7)', 'rgba(111,66,193,0.7)',
+    'rgba(214,51,132,0.7)', 'rgba(32,201,151,0.7)', 'rgba(253,126,20,0.7)',
+    'rgba(108,117,125,0.7)', 'rgba(54,162,235,0.7)', 'rgba(255,99,132,0.7)',
+    'rgba(75,192,192,0.7)', 'rgba(153,102,255,0.7)', 'rgba(255,159,64,0.7)'
+];
+
+async function loadChart(url, canvasId, type='bar') {
+    const resp = await apiFetch(url);
+    const data = await resp.json();
+    const labels = data.map(d => (d.name || '').slice(0, 30));
+    const scores = data.map(d => d.score);
+    new Chart(document.getElementById(canvasId), {
+        type: type,
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'UCB 得分',
+                data: scores,
+                backgroundColor: COLORS.slice(0, labels.length),
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            indexAxis: type === 'bar' ? 'y' : 'x',
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, max: 1 } }
+        }
+    });
+}
+
+// 加载所有图表
+loadChart('/api/knowledge/templates', 'templateChart', 'bar');
+loadChart('/api/knowledge/cs-ops', 'csOpsChart', 'bar');
+loadChart('/api/knowledge/days', 'daysChart', 'bar');
+loadChart('/api/knowledge/decays', 'decaysChart', 'bar');
+loadChart('/api/knowledge/param-combos', 'paramCombosChart', 'bar');
+loadChart('/api/knowledge/subgroups', 'subgroupsChart', 'bar');
+
+// 加载字段表格
+apiFetch('/api/knowledge/fields')
+    .then(r => r.json())
+    .then(data => {
+        const tbody = document.querySelector('#fieldsTable tbody');
+        data.forEach((d, i) => {
+            const hitRate = d.attempts > 0 ? (d.hits / d.attempts * 100).toFixed(1) + '%' : '-';
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${i + 1}</td>
+                <td><code>${d.name}</code></td>
+                <td><span class="badge ${d.score >= 0.6 ? 'bg-success' : d.score >= 0.4 ? 'bg-warning text-dark' : 'bg-secondary'}">${d.score.toFixed(4)}</span></td>
+                <td>${d.hits}</td>
+                <td>${d.attempts}</td>
+                <td>${hitRate}</td>
+                <td>${d.last_used || '-'}</td>
+            `;
+            tbody.appendChild(row);
+        });
+    });
+</script>
+{% endblock %}

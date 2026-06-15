@@ -1,0 +1,23 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:sqlite:${user.dir}/../../../../data/analyst4/alpha_db_analyst4.sqlite3
+    driver-class-name: org.sqlite.JDBC
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+# 自定义路径配置
+alpha:
+  data-dir: ${user.dir}/../../../../data/analyst4
+  db-path: ${alpha.data-dir}/alpha_db_analyst4.sqlite3
+  kb-path: ${alpha.data-dir}/kb_analyst4_optimized.json
+  blacklist-path: ${alpha.data-dir}/field_blacklist_analyst4.json
+  fields-cache-path: ${alpha.data-dir}/fields_cache_analyst4.json
+  sim-cache-path: ${alpha.data-dir}/sim_cache_analyst4.json
+  checkpoint-path: ${alpha.data-dir}/checkpoint_analyst4.json
+  funnel-csv: ${alpha.data-dir}/alpha_funnel_analyst4.csv
+  pending-oos-path: ${alpha.data-dir}/pending_oos_fundamental6.json

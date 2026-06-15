@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}系统监控{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-hdd-network"></i> 系统监控</h2>
+
+    <!-- 状态卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card border-primary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-primary"><i class="bi bi-cpu"></i></div>
+                    <div class="stat-value">{{ sim_cache_size }}</div>
+                    <div class="stat-label">模拟缓存条目</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card border-danger">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-danger"><i class="bi bi-shield-x"></i></div>
+                    <div class="stat-value">{{ blacklist|length }}</div>
+                    <div class="stat-label">字段黑名单</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-brain"></i></div>
+                    <div class="stat-value">{{ kb.get('total_samples', 0) }}</div>
+                    <div class="stat-label">知识库采样次数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-database"></i></div>
+                    <div class="stat-value">{{ fields_cache.get('total_fields', 0) }}</div>
+                    <div class="stat-label">可用字段总数</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左列 -->
+        <div class="col-lg-6">
+            <!-- 检查点 -->
+            <div class="card mb-4">
+                <div class="card-header bg-warning text-dark">
+                    <i class="bi bi-flag"></i> 检查点 (Checkpoint)
+                </div>
+                <div class="card-body">
+                    {% if checkpoint %}
+                    <table class="table table-sm mb-0">
+                        {% for key, value in checkpoint.items() %}
+                        <tr>
+                            <th>{{ key }}</th>
+                            <td class="font-monospace small">{{ value }}</td>
+                        </tr>
+                        {% endfor %}
+                    </table>
+                    {% else %}
+                    <p class="text-muted mb-0">无检查点数据（首次运行或已清除）</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 字段缓存统计 -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-dark">
+                    <i class="bi bi-database"></i> 字段缓存统计
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm mb-2">
+                        <tr><th>总字段数</th><td>{{ fields_cache.get('total_fields', 0) }}</td></tr>
+                        <tr><th>API 返回数</th><td>{{ fields_cache.get('api_total_count', 0) }}</td></tr>
+                        <tr><th>缓存时间</th><td>{{ fields_cache.get('saved_at', '-') }}</td></tr>
+                    </table>
+                    <h6 class="mt-3">字段类别分布</h6>
+                    <canvas id="fieldCategoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 模拟缓存 Sharpe 分布 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-cpu"></i> 模拟缓存 Sharpe 分布
+                </div>
+                <div class="card-body">
+                    <canvas id="simCacheChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右列 -->
+        <div class="col-lg-6">
+            <!-- 字段黑名单 -->
+            <div class="card mb-4">
+                <div class="card-header bg-danger text-white">
+                    <i class="bi bi-shield-x"></i> 字段黑名单 ({{ blacklist|length }} 个)
+                </div>
+                <div class="card-body p-0" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-sm table-striped mb-0">
+                        <thead class="table-dark sticky-top">
+                            <tr>
+                                <th>#</th>
+                                <th>字段名</th>
+                                <th>被拒次数</th>
+                            </tr>
+                        </thead>
+                        <tbody id="blacklistBody"></tbody>
+                    </table>
+                </div>
+                <div class="card-footer text-muted small">
+                    API 返回 "unknown" 的字段自动加入黑名单，终身屏蔽，避免浪费请求。
+                </div>
+            </div>
+
+            <!-- 配置参数 -->
+            <div class="card mb-4">
+                <div class="card-header bg-dark text-white">
+                    <i class="bi bi-gear"></i> 核心配置参数
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-sm table-striped mb-0">
+                        <tbody>
+                            <tr><th>BATCH_SIZE</th><td>3</td></tr>
+                            <tr><th>SHARPE_S1_PASS</th><td>0.06</td></tr>
+                            <tr><th>SHARPE_S2_PASS</th><td>0.50</td></tr>
+                            <tr><th>SHARPE_FINAL</th><td>0.85</td></tr>
+                            <tr><th>MAX_TURNOVER</th><td>0.50</td></tr>
+                            <tr><th>MIN_FITNESS</th><td>0.10</td></tr>
+                            <tr><th>ADAPTIVE_THRESHOLD</th><td><span class="badge bg-success">True</span></td></tr>
+                            <tr><th>TARGET_DISCOVERY_RATE</th><td>5%</td></tr>
+                            <tr><th>OOS_STRICT_MODE</th><td><span class="badge bg-success">True</span></td></tr>
+                            <tr><th>LLM_MODEL</th><td>mimo-v2.5-pro</td></tr>
+                            <tr><th>LLM_BATCH_SIZE</th><td>15</td></tr>
+                            <tr><th>DATASET</th><td>analyst4</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 字段类别分布图
+apiFetch('/api/fields-cache-stats')
+    .then(r => r.json())
+    .then(data => {
+        const cats = data.categories || {};
+        new Chart(document.getElementById('fieldCategoryChart'), {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(cats),
+                datasets: [{
+                    data: Object.values(cats),
+                    backgroundColor: [
+                        'rgba(13,110,253,0.7)', 'rgba(25,135,84,0.7)',
+                        'rgba(255,193,7,0.7)', 'rgba(220,53,69,0.7)',
+                        'rgba(108,117,125,0.7)'
+                    ]
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+    });
+
+// 模拟缓存 Sharpe 分布
+apiFetch('/api/sim-cache-stats')
+    .then(r => r.json())
+    .then(data => {
+        if (data.sharpe_labels && data.sharpe_labels.length > 0) {
+            new Chart(document.getElementById('simCacheChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.sharpe_labels,
+                    datasets: [{
+                        label: '缓存条目数',
+                        data: data.sharpe_data,
+                        backgroundColor: 'rgba(54,162,235,0.6)',
+                        borderColor: 'rgba(54,162,235,1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { title: { display: true, text: 'Sharpe' } },
+                        y: { beginAtZero: true, title: { display: true, text: '数量' } }
+                    }
+                }
+            });
+        }
+    });
+
+// 字段黑名单表格
+apiFetch('/api/blacklist')
+    .then(r => r.json())
+    .then(data => {
+        const tbody = document.getElementById('blacklistBody');
+        data.forEach((d, i) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `<td>${i + 1}</td><td><code>${d.field}</code></td><td>${d.count}</td>`;
+            tbody.appendChild(row);
+        });
+    });
+</script>
+{% endblock %}

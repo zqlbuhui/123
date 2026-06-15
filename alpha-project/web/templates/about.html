@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}关于系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-info-circle"></i> 关于系统</h2>
+
+    <div class="row g-4">
+        <!-- 系统概述 -->
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <i class="bi bi-book"></i> 系统概述
+                </div>
+                <div class="card-body">
+                    <p>本系统是一个基于 <strong>WorldQuant Brain</strong> 平台的 Alpha 因子自动搜索引擎。
+                    采用四段式流水线架构，结合 AST 递归下降解析器、UCB 探索-利用知识库、
+                    自适应阈值调节、智能字段选择等核心技术，实现对 analyst4（分析师预期）数据集的
+                    自动化 Alpha 因子搜索与优化。</p>
+                    <p class="mb-0">
+                        <span class="badge bg-primary">Python 3.13</span>
+                        <span class="badge bg-success">SQLite</span>
+                        <span class="badge bg-info text-dark">Flask</span>
+                        <span class="badge bg-warning text-dark">Bootstrap 5</span>
+                        <span class="badge bg-danger">Chart.js</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 四段式流水线 -->
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <i class="bi bi-diagram-3"></i> 四段式流水线架构
+                </div>
+                <div class="card-body">
+                    <div class="pipeline-stages">
+                        <div class="pipeline-stage">
+                            <div class="stage-badge bg-secondary">Stage 1</div>
+                            <div class="stage-info">
+                                <h5>静态检查</h5>
+                                <p>AST 解析、语法校验、未来函数检测、量纲分析。<strong>零 API 消耗。</strong></p>
+                            </div>
+                        </div>
+                        <div class="pipeline-arrow">→</div>
+                        <div class="pipeline-stage">
+                            <div class="stage-badge bg-warning text-dark">Stage 2</div>
+                            <div class="stage-info">
+                                <h5>IS 模拟</h5>
+                                <p>样本内回测，Generate → Top20 Sweep。每个因子 1 次 API 调用。</p>
+                            </div>
+                        </div>
+                        <div class="pipeline-arrow">→</div>
+                        <div class="pipeline-stage">
+                            <div class="stage-badge bg-primary">Stage 3</div>
+                            <div class="stage-info">
+                                <h5>OOS 验证</h5>
+                                <p>Sharpe + Fitness 双重衰减检查，确保因子泛化能力。</p>
+                            </div>
+                        </div>
+                        <div class="pipeline-arrow">→</div>
+                        <div class="pipeline-stage">
+                            <div class="stage-badge bg-success">Stage 4</div>
+                            <div class="stage-info">
+                                <h5>归因持久化</h5>
+                                <p>信号类型分类 + SQLite 存储，支持归因分析。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 八种运行模式 -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-dark">
+                    <i class="bi bi-gear"></i> 八种运行模式
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr><th>模式</th><th>功能</th><th>触发方式</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><span class="badge bg-primary">Generate</span></td><td>主搜索：模板生成 + 四阶段筛选</td><td>每轮必跑</td></tr>
+                                <tr><td><span class="badge bg-success">Sweep</span></td><td>参数扫荡：中性化阶梯 + Decay×Truncation</td><td>每轮必跑</td></tr>
+                                <tr><td><span class="badge bg-warning text-dark">Tune</span></td><td>参数调优：极值处理 + 中性化递进 + Decay 校准</td><td>每 3 轮</td></tr>
+                                <tr><td><span class="badge bg-danger">Mutate</span></td><td>字段变异：同子类别 + 跨子类别替换</td><td>每 5 轮</td></tr>
+                                <tr><td><span class="badge bg-info text-dark">Evolve</span></td><td>结构进化：wrapper 包装 + 双层组合</td><td>每 5 轮</td></tr>
+                                <tr><td><span class="badge bg-dark">Pipeline</span></td><td>全自主流水线：自动串联以上五种模式</td><td>用户选择</td></tr>
+                                <tr><td><span class="badge bg-secondary">Retry OOS</span></td><td>重试待验证队列中的 OOS 数据</td><td>用户选择</td></tr>
+                                <tr><td><span class="badge bg-secondary">Migrate</span></td><td>CSV 历史数据迁移至 SQLite 数据库</td><td>用户选择</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右列：技术栈 + 核心算法 -->
+        <div class="col-lg-4">
+            <!-- 技术栈 -->
+            <div class="card mb-4">
+                <div class="card-header bg-dark text-white">
+                    <i class="bi bi-stack"></i> 技术栈
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Python</span><span class="badge bg-primary">3.13</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>SQLite</span><span class="badge bg-success">3.x</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Flask</span><span class="badge bg-info text-dark">3.1</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Bootstrap</span><span class="badge bg-warning text-dark">5.3</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>Chart.js</span><span class="badge bg-danger">4.4</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>LLM</span><span class="badge bg-secondary">mimo-v2.5-pro</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 核心算法 -->
+            <div class="card mb-4">
+                <div class="card-header bg-warning text-dark">
+                    <i class="bi bi-cpu"></i> 核心算法
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <strong>AST 递归下降解析器</strong><br>
+                            <small class="text-muted">结构级精准校验，支持未来函数检测</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>UCB 知识库</strong><br>
+                            <small class="text-muted">探索-利用平衡，Softmax 采样</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>自适应阈值</strong><br>
+                            <small class="text-muted">动态调整 Sharpe/Fitness 门槛</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>智能字段选择</strong><br>
+                            <small class="text-muted">类别配对 + 冷门探索 + 多样性惩罚</small>
+                        </li>
+                        <li class="list-group-item">
+                            <strong>异步写入队列</strong><br>
+                            <small class="text-muted">生产者-消费者模式，解耦计算与 IO</small>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 课程信息 -->
+            <div class="card mb-4">
+                <div class="card-header bg-secondary text-white">
+                    <i class="bi bi-mortarboard"></i> 课程设计信息
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm mb-0">
+                        <tr><th>课题</th><td>基于 WorldQuant Brain 的 Alpha 因子自动搜索系统</td></tr>
+                        <tr><th>数据集</th><td>analyst4（分析师预期）</td></tr>
+                        <tr><th>核心代码</th><td>5.23.py (~5700 行)</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

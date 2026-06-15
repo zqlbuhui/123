@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Alpha 列表{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-list-ul"></i> Alpha 因子列表
+        <small class="text-muted">（共 {{ total }} 条）</small>
+    </h2>
+
+    <!-- 筛选栏 -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" action="/alphas" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">阶段</label>
+                    <select name="stage" class="form-select form-select-sm">
+                        <option value="">全部</option>
+                        {% for s in stages %}
+                        <option value="{{ s.stage }}" {% if stage == s.stage %}selected{% endif %}>{{ s.stage }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Universe</label>
+                    <select name="universe" class="form-select form-select-sm">
+                        <option value="">全部</option>
+                        {% for u in universes %}
+                        <option value="{{ u.universe }}" {% if universe == u.universe %}selected{% endif %}>{{ u.universe }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">中性化</label>
+                    <select name="neutralization" class="form-select form-select-sm">
+                        <option value="">全部</option>
+                        {% for n in neuts %}
+                        <option value="{{ n.neutralization }}" {% if neutralization == n.neutralization %}selected{% endif %}>{{ n.neutralization }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">数据集</label>
+                    <select name="dataset_type" class="form-select form-select-sm">
+                        <option value="">全部</option>
+                        {% for d in ds_types %}
+                        <option value="{{ d.dataset_type }}" {% if dataset_type == d.dataset_type %}selected{% endif %}>{{ d.dataset_type }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">搜索表达式</label>
+                    <input type="text" name="search" class="form-control form-control-sm"
+                           placeholder="输入关键词..." value="{{ search }}">
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-search"></i> 筛选
+                    </button>
+                </div>
+                <!-- 保持排序状态 -->
+                <input type="hidden" name="sort" value="{{ sort }}">
+                <input type="hidden" name="order" value="{{ order }}">
+            </form>
+        </div>
+    </div>
+
+    <!-- 操作栏 -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-primary btn-sm" onclick="exportAlphas()">
+                <i class="bi bi-download"></i> 导出 CSV
+            </button>
+            <button class="btn btn-outline-info btn-sm" onclick="compareSelected()">
+                <i class="bi bi-columns-gap"></i> 对比选中
+            </button>
+        </div>
+        <small class="text-muted">勾选 Alpha 后点击"对比选中"</small>
+    </div>
+
+    <!-- Alpha 表格 -->
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                            <th>#</th>
+                            <th>Alpha ID</th>
+                            <th>表达式</th>
+                            {% macro sort_link(col, label) %}
+                            <th>
+                                <a href="?stage={{ stage }}&universe={{ universe }}&neutralization={{ neutralization }}&dataset_type={{ dataset_type }}&search={{ search }}&sort={{ col }}&order={% if sort == col and order == 'desc' %}asc{% else %}desc{% endif %}"
+                                   class="text-white text-decoration-none">
+                                    {{ label }}
+                                    {% if sort == col %}
+                                        <i class="bi bi-chevron-{% if order == 'desc' %}down{% else %}up{% endif %}"></i>
+                                    {% endif %}
+                                </a>
+                            </th>
+                            {% endmacro %}
+                            {{ sort_link('is_sharpe', 'Sharpe') }}
+                            {{ sort_link('is_fitness', 'Fitness') }}
+                            {{ sort_link('is_turnover', 'Turnover') }}
+                            <th>Universe</th>
+                            <th>中性化</th>
+                            <th>阶段</th>
+                            {{ sort_link('created_at', '创建时间') }}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in alphas %}
+                        <tr class="alpha-row" onclick="location.href='/alpha/{{ a.id }}'">
+                            <td onclick="event.stopPropagation()"><input type="checkbox" class="alpha-check" value="{{ a.id }}"></td>
+                            <td>{{ a.id }}</td>
+                            <td><code>{{ a.alpha_id or '-' }}</code></td>
+                            <td class="expr-cell" title="{{ a.expression }}">
+                                {{ a.expression[:50] }}{% if a.expression|length > 50 %}...{% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if a.is_sharpe and a.is_sharpe >= 0.85 %}bg-success{% elif a.is_sharpe and a.is_sharpe >= 0.5 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ "%.2f"|format(a.is_sharpe) if a.is_sharpe else '-' }}
+                                </span>
+                            </td>
+                            <td>{{ "%.2f"|format(a.is_fitness) if a.is_fitness else '-' }}</td>
+                            <td>{{ "%.4f"|format(a.is_turnover) if a.is_turnover else '-' }}</td>
+                            <td><span class="badge bg-info text-dark">{{ a.universe or '-' }}</span></td>
+                            <td>{{ a.neutralization or '-' }}</td>
+                            <td>
+                                <span class="badge {% if a.stage == 'Stage_4' %}bg-success{% elif a.stage == 'Stage_3' %}bg-primary{% elif a.stage == 'Stage_2' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ a.stage or '-' }}
+                                </span>
+                            </td>
+                            <td><small>{{ a.created_at[:16] if a.created_at else '-' }}</small></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 分页 -->
+        {% if total_pages > 1 %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <span class="text-muted">第 {{ page }} / {{ total_pages }} 页</span>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                        <a class="page-link" href="?stage={{ stage }}&universe={{ universe }}&neutralization={{ neutralization }}&dataset_type={{ dataset_type }}&search={{ search }}&sort={{ sort }}&order={{ order }}&page={{ page - 1 }}">上一页</a>
+                    </li>
+                    {% for p in range(1, total_pages + 1) %}
+                        {% if p == page %}
+                        <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+                        {% elif p <= 3 or p >= total_pages - 1 or (p >= page - 1 and p <= page + 1) %}
+                        <li class="page-item">
+                            <a class="page-link" href="?stage={{ stage }}&universe={{ universe }}&neutralization={{ neutralization }}&dataset_type={{ dataset_type }}&search={{ search }}&sort={{ sort }}&order={{ order }}&page={{ p }}">{{ p }}</a>
+                        </li>
+                        {% elif p == 4 or p == total_pages - 2 %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                        {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="?stage={{ stage }}&universe={{ universe }}&neutralization={{ neutralization }}&dataset_type={{ dataset_type }}&search={{ search }}&sort={{ sort }}&order={{ order }}&page={{ page + 1 }}">下一页</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleSelectAll() {
+    const checked = document.getElementById('selectAll').checked;
+    document.querySelectorAll('.alpha-check').forEach(cb => cb.checked = checked);
+}
+
+function getSelectedIds() {
+    return Array.from(document.querySelectorAll('.alpha-check:checked')).map(cb => cb.value);
+}
+
+function exportAlphas() {
+    const params = new URLSearchParams(window.location.search);
+    downloadCSV('/api/export/alphas?' + params.toString(), 'alphas_export.csv');
+}
+
+function compareSelected() {
+    const ids = getSelectedIds();
+    if (ids.length < 2) { showToast('请至少勾选 2 个 Alpha', 'warning'); return; }
+    window.location.href = '/compare?ids=' + ids.join(',');
+}
+</script>
+{% endblock %}

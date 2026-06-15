@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}漏斗分析{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-funnel"></i> 漏斗分析</h2>
+
+    <!-- 漏斗概览 -->
+    <div class="card mb-4">
+        <div class="card-header bg-dark text-white">
+            <i class="bi bi-funnel-fill"></i> 四段式漏斗 — 逐级过滤
+        </div>
+        <div class="card-body">
+            <div class="funnel-visual mb-4">
+                <div class="funnel-stage" style="background: #6c757d; width: 100%;">
+                    <div class="funnel-label">Stage 1: 静态检查</div>
+                    <div class="funnel-desc">AST 解析 → 语法校验 → 未来函数检测</div>
+                    <div class="funnel-note">零 API 消耗</div>
+                </div>
+                <div class="funnel-arrow">▼</div>
+                <div class="funnel-stage" style="background: #ffc107; color: #333; width: 80%;">
+                    <div class="funnel-label">Stage 2: IS 模拟</div>
+                    <div class="funnel-desc">S1 阈值 (Sharpe ≥ 0.06) → S2 包装 (Sharpe ≥ 0.50)</div>
+                    <div class="funnel-note">每个因子 1 次 API</div>
+                </div>
+                <div class="funnel-arrow">▼</div>
+                <div class="funnel-stage" style="background: #0d6efd; width: 60%;">
+                    <div class="funnel-label">Stage 3: OOS 验证</div>
+                    <div class="funnel-desc">Sharpe 衰减 + Fitness 衰减双重检查</div>
+                    <div class="funnel-note">严格模式：数据不可用 → PENDING</div>
+                </div>
+                <div class="funnel-arrow">▼</div>
+                <div class="funnel-stage" style="background: #198754; width: 40%;">
+                    <div class="funnel-label">Stage 4: 归因持久化</div>
+                    <div class="funnel-desc">信号分类 + SQLite 存储 + 平台提交</div>
+                    <div class="funnel-note">零 API 消耗</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 漏斗 Track 统计 -->
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> 漏斗 Track 分布</div>
+                <div class="card-body">
+                    <canvas id="trackChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 漏斗 Sharpe 按 Track -->
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header"><i class="bi bi-graph-up"></i> 各 Track 平均 Sharpe</div>
+                <div class="card-body">
+                    <canvas id="trackSharpeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 漏斗数据表格 -->
+    <div class="card mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-table"></i> 漏斗数据 (alpha_funnel_analyst4.csv)</span>
+            <span class="badge bg-primary">共 {{ funnel_rows|length }} 条</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+                <table class="table table-hover table-striped table-sm mb-0">
+                    <thead class="table-dark sticky-top">
+                        <tr>
+                            <th>#</th>
+                            <th>Alpha ID</th>
+                            <th>表达式</th>
+                            <th>Track</th>
+                            <th>Sharpe</th>
+                            <th>Fitness</th>
+                            <th>Turnover</th>
+                            <th>Universe</th>
+                            <th>中性化</th>
+                            <th>Decay</th>
+                            <th>Stage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in funnel_rows %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><code>{{ r.get('alpha_id', '-') }}</code></td>
+                            <td class="expr-cell" title="{{ r.get('expression', '') }}">
+                                {{ r.get('expression', '')[:40] }}{% if r.get('expression', '')|length > 40 %}...{% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if r.get('track') == 'Generate' %}bg-primary{% elif r.get('track') == 'S2' %}bg-success{% elif r.get('track') == 'Sweep' %}bg-warning text-dark{% elif r.get('track') == 'Mutate' %}bg-danger{% elif r.get('track') == 'Evolve' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ r.get('track', '-') }}
+                                </span>
+                            </td>
+                            <td>
+                                {% set sh = r.get('sharpe', '0')|float %}
+                                <span class="badge {% if sh >= 0.85 %}bg-success{% elif sh >= 0.5 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ r.get('sharpe', '-') }}
+                                </span>
+                            </td>
+                            <td>{{ r.get('fitness', '-') }}</td>
+                            <td>{{ r.get('turnover', '-') }}</td>
+                            <td><span class="badge bg-info text-dark">{{ r.get('universe', '-') }}</span></td>
+                            <td>{{ r.get('neutralization', '-') }}</td>
+                            <td>{{ r.get('decay', '-') }}</td>
+                            <td>{{ r.get('stage', '-') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 风控检查说明 -->
+    <div class="card mt-4">
+        <div class="card-header bg-warning text-dark">
+            <i class="bi bi-shield-exclamation"></i> 风控检查 (passes_risk_checks)
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="risk-box">
+                        <h6><i class="bi bi-arrow-left-right text-danger"></i> 换手率检查</h6>
+                        <p class="small text-muted">Turnover ≤ MAX_TURNOVER (0.50)<br>过高换手率导致交易成本侵蚀收益</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="risk-box">
+                        <h6><i class="bi bi-percent text-warning"></i> 利润率检查</h6>
+                        <p class="small text-muted">Margin ≥ MIN_MARGIN (0.0001)<br>过低利润率意味着信号微弱</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="risk-box">
+                        <h6><i class="bi bi-activity text-info"></i> Fitness 检查</h6>
+                        <p class="small text-muted">Fitness ≥ MIN_FITNESS (0.10)<br>Fitness 综合衡量 Sharpe 和换手率</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 漏斗数据
+const funnelData = {{ funnel_rows | tojson }};
+
+// Track 分布
+const trackCounts = {};
+const trackSharpe = {};
+funnelData.forEach(r => {
+    const t = r.track || 'unknown';
+    trackCounts[t] = (trackCounts[t] || 0) + 1;
+    if (!trackSharpe[t]) trackSharpe[t] = [];
+    const s = parseFloat(r.sharpe);
+    if (!isNaN(s)) trackSharpe[t].push(s);
+});
+
+const trackLabels = Object.keys(trackCounts);
+const trackData = Object.values(trackCounts);
+
+new Chart(document.getElementById('trackChart'), {
+    type: 'doughnut',
+    data: {
+        labels: trackLabels,
+        datasets: [{
+            data: trackData,
+            backgroundColor: [
+                'rgba(13,110,253,0.7)', 'rgba(25,135,84,0.7)',
+                'rgba(255,193,7,0.7)', 'rgba(220,53,69,0.7)',
+                'rgba(13,202,240,0.7)', 'rgba(111,66,193,0.7)',
+                'rgba(108,117,125,0.7)'
+            ]
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+
+// 各 Track 平均 Sharpe
+const avgSharpe = trackLabels.map(t => {
+    const arr = trackSharpe[t];
+    return arr.length > 0 ? (arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+});
+
+new Chart(document.getElementById('trackSharpeChart'), {
+    type: 'bar',
+    data: {
+        labels: trackLabels,
+        datasets: [{
+            label: '平均 Sharpe',
+            data: avgSharpe,
+            backgroundColor: 'rgba(255,99,132,0.6)',
+            borderColor: 'rgba(255,99,132,1)',
+            borderWidth: 1
+        }, {
+            label: '数量',
+            data: trackData,
+            backgroundColor: 'rgba(54,162,235,0.6)',
+            borderColor: 'rgba(54,162,235,1)',
+            borderWidth: 1,
+            yAxisID: 'y1'
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Sharpe' } },
+            y1: { position: 'right', beginAtZero: true, title: { display: true, text: '数量' }, grid: { drawOnChartArea: false } }
+        }
+    }
+});
+</script>
+{% endblock %}

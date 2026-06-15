@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}设置{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <h1 class="mt-4"><i class="bi bi-gear"></i> 系统设置</h1>
+    <ol class="breadcrumb mb-4">
+        <li class="breadcrumb-item"><a href="/">首页</a></li>
+        <li class="breadcrumb-item active">设置</li>
+    </ol>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="row">
+        <!-- 修改密码 -->
+        <div class="col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-shield-lock"></i> 修改密码
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('settings') }}">
+                        <div class="mb-3">
+                            <label for="new_password" class="form-label">新密码</label>
+                            <input type="password" class="form-control" id="new_password"
+                                   name="new_password" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="confirm_password" class="form-label">确认新密码</label>
+                            <input type="password" class="form-control" id="confirm_password"
+                                   name="confirm_password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> 保存密码
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 账号信息 -->
+        <div class="col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-person-circle"></i> 账号信息
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <th>用户名</th>
+                            <td>{{ session.get('username', 'admin') }}</td>
+                        </tr>
+                        <tr>
+                            <th>登录状态</th>
+                            <td><span class="badge bg-success">已登录</span></td>
+                        </tr>
+                        <tr>
+                            <th>WQ 账号</th>
+                            <td>{{ config.get('WQ_EMAIL', '未配置') }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-info-circle"></i> 系统信息
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <th>数据集</th>
+                            <td>analyst4</td>
+                        </tr>
+                        <tr>
+                            <th>数据库</th>
+                            <td>SQLite (alpha_db_analyst4.sqlite3)</td>
+                        </tr>
+                        <tr>
+                            <th>引擎版本</th>
+                            <td>5.23.py</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

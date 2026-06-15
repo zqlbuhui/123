@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}OOS 待验证队列{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-hourglass-split"></i> OOS 待验证队列</h2>
+
+    <!-- 概述卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card border-warning">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-warning"><i class="bi bi-hourglass-split"></i></div>
+                    <div class="stat-value">{{ pending|length }}</div>
+                    <div class="stat-label">待验证数量</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-arrow-repeat"></i></div>
+                    <div class="stat-value">{{ pending|selectattr('retry_count')|map(attribute='retry_count')|list|length }}</div>
+                    <div class="stat-label">已重试次数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card border-danger">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-danger"><i class="bi bi-exclamation-triangle"></i></div>
+                    <div class="stat-value">{{ pending|selectattr('error')|list|length }}</div>
+                    <div class="stat-label">有错误信息</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-graph-up"></i></div>
+                    <div class="stat-value">
+                        {% set sharpe_list = pending|selectattr('is_sharpe')|map(attribute='is_sharpe')|list %}
+                        {{ "%.2f"|format(sharpe_list|sum / sharpe_list|length) if sharpe_list else '-' }}
+                    </div>
+                    <div class="stat-label">平均 IS Sharpe</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OOS 机制说明 -->
+    <div class="card mb-4 border-info">
+        <div class="card-body">
+            <h6><i class="bi bi-info-circle"></i> OOS 待验证机制</h6>
+            <p class="mb-2 small">当 Stage 3 OOS 验证时平台数据不可用（网络异常、API 超时等），系统不会盲目放行，
+            而是将该 Alpha 加入待验证队列，后续通过 <code>retry_oos</code> 模式自动重试。</p>
+            <div class="d-flex gap-3 flex-wrap">
+                <span class="badge bg-warning text-dark">OOS_STRICT_MODE = True</span>
+                <span class="badge bg-info text-dark">最大重试次数 = 10</span>
+                <span class="badge bg-secondary">持久化到 pending_oos_*.json</span>
+                <span class="badge bg-danger">超过重试上限 → 自动清除</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 队列表格 -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-list-check"></i> 待验证 Alpha 列表</span>
+            <span class="badge bg-warning text-dark">共 {{ pending|length }} 条</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>#</th>
+                            <th>Alpha ID</th>
+                            <th>表达式</th>
+                            <th>IS Sharpe</th>
+                            <th>重试次数</th>
+                            <th>错误原因</th>
+                            <th>首次发现</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pending %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><code>{{ p.get('alpha_id', '-') }}</code></td>
+                            <td class="expr-cell" title="{{ p.get('expression', '') }}">
+                                {{ p.get('expression', '')[:50] }}{% if p.get('expression', '')|length > 50 %}...{% endif %}
+                            </td>
+                            <td>
+                                {% set sh = p.get('is_sharpe', 0) %}
+                                <span class="badge {% if sh >= 1.0 %}bg-success{% elif sh >= 0.85 %}bg-primary{% elif sh >= 0.5 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ "%.2f"|format(sh) if sh else '-' }}
+                                </span>
+                            </td>
+                            <td>
+                                {% set rc = p.get('retry_count', 0) %}
+                                <span class="badge {% if rc >= 8 %}bg-danger{% elif rc >= 5 %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                                    {{ rc }}
+                                </span>
+                            </td>
+                            <td>
+                                {% set err = p.get('error', '') %}
+                                {% if err %}
+                                <span class="badge bg-danger">{{ err }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td><small>{{ p.get('first_seen', '-') }}</small></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer text-muted small">
+            <i class="bi bi-terminal"></i> 运行 <code>python 5.23.py retry_oos</code> 触发 OOS 重试
+        </div>
+    </div>
+
+    <!-- OOS 验证流程 -->
+    <div class="card mt-4">
+        <div class="card-header bg-dark text-white">
+            <i class="bi bi-diagram-3"></i> OOS 验证流程
+        </div>
+        <div class="card-body">
+            <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
+                <div class="text-center p-3 bg-light rounded">
+                    <div class="fw-bold">Stage 2 通过</div>
+                    <small class="text-muted">Sharpe ≥ S2 阈值</small>
+                </div>
+                <span class="fs-4">→</span>
+                <div class="text-center p-3 bg-primary text-white rounded">
+                    <div class="fw-bold">Stage 3: OOS</div>
+                    <small>获取样本外数据</small>
+                </div>
+                <span class="fs-4">→</span>
+                <div class="text-center p-3 bg-light rounded">
+                    <div class="fw-bold">数据可用？</div>
+                    <small class="text-muted">检查 API 返回</small>
+                </div>
+                <span class="fs-4">→</span>
+                <div class="text-center p-3 bg-success text-white rounded">
+                    <div class="fw-bold">✅ 通过</div>
+                    <small>进入 Stage 4</small>
+                </div>
+                <span class="fs-4">或</span>
+                <div class="text-center p-3 bg-warning text-dark rounded">
+                    <div class="fw-bold">⏳ PENDING</div>
+                    <small>加入重试队列</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
