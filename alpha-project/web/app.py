@@ -22,11 +22,23 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 app = Flask(__name__)
-app.secret_key = secrets.token_hex(32)  # 用于 session 加密
+# 持久化 secret_key：优先从环境变量读取，否则生成后保存到文件
+_secret_key = os.environ.get("FLASK_SECRET_KEY")
+if not _secret_key:
+    _secret_key_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', '.flask_secret')
+    if os.path.exists(_secret_key_file):
+        with open(_secret_key_file, 'r') as f:
+            _secret_key = f.read().strip()
+    if not _secret_key:
+        _secret_key = secrets.token_hex(32)
+        os.makedirs(os.path.dirname(_secret_key_file), exist_ok=True)
+        with open(_secret_key_file, 'w') as f:
+            f.write(_secret_key)
+app.secret_key = _secret_key
 
 # ── Web 登录配置 ─────────────────────────────────────────────
 WEB_USERNAME = os.environ.get("WEB_USERNAME", "admin")
-WEB_PASSWORD = os.environ.get("WEB_PASSWORD", "admin123")  # 默认密码，建议修改
+WEB_PASSWORD = os.environ.get("WEB_PASSWORD", "admin123")  # 生产环境务必通过环境变量修改
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, '..', 'data', 'analyst4')
@@ -39,7 +51,7 @@ CHECKPOINT_PATH = os.path.join(DATA_DIR, "checkpoint_analyst4.json")
 FUNNEL_CSV = os.path.join(DATA_DIR, "alpha_funnel_analyst4.csv")
 SEED_CSV = os.path.join(DATA_DIR, "alpha_seeds_fundamental6.csv")
 ENGINE_PATH = os.path.join(BASE_DIR, '..', 'engine', "5.23.py")
-PENDING_OOS_PATH = os.path.join(DATA_DIR, "pending_oos_fundamental6.json")
+PENDING_OOS_PATH = os.path.join(BASE_DIR, '..', 'data', 'fundamental6', "pending_oos_fundamental6.json")
 RUNNER_HISTORY_PATH = os.path.join(DATA_DIR, "runner_history.json")
 TASK_DB_PATH = os.path.join(DATA_DIR, "scheduled_tasks.db")
 
@@ -51,8 +63,8 @@ _MAX_TIMEOUT = 60
 # ── WQ Brain 认证 ───────────────────────────────────────────
 _wq_sess = None
 _wq_sess_lock = threading.Lock()
-WQ_EMAIL = os.environ.get("WQ_EMAIL", "3135988588@qq.com")
-WQ_PASSWORD = os.environ.get("WQ_PASSWORD", "159357258QLYY*")
+WQ_EMAIL = os.environ.get("WQ_EMAIL", "")
+WQ_PASSWORD = os.environ.get("WQ_PASSWORD", "")
 
 
 def wq_login():
@@ -2729,4 +2741,5 @@ if __name__ == "__main__":
           f"{query_one('SELECT COUNT(*) as cnt FROM alphas')['cnt']}")
     print(f"⏰ 定时任务调度器已启动")
     print("🚀 启动 Web 服务器: http://localhost:5000")
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(debug=debug, host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))

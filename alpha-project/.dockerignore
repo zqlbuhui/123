@@ -1,0 +1,36 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+dist
+build
+.eggs
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# 环境变量（通过 docker-compose 注入）
+.env
+
+# 临时文件
+*.tmp
+*.log
+*.bak
+
+# 文档（不需要打包到镜像）
+*.md
+*.docx
+*.pdf
+
+# 旧代码
+archive/
+QuantGPT-main/
+我的量化分析代码/
