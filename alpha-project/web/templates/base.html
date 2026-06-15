@@ -65,6 +65,14 @@
                                    href="/pnl"><i class="bi bi-graph-up-arrow"></i> PNL 分析</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'tasks_page' %}active{% endif %}"
                                    href="/tasks"><i class="bi bi-clock"></i> 定时任务</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item {% if request.endpoint == 'evolution_tree' %}active{% endif %}"
+                                   href="/evolution-tree"><i class="bi bi-diagram-3"></i> 进化树</a></li>
+                            <li><a class="dropdown-item {% if request.endpoint == 'market_dashboard' %}active{% endif %}"
+                                   href="/market"><i class="bi bi-cloud-sun"></i> 市场状态</a></li>
+                            <li><a class="dropdown-item {% if request.endpoint == 'researcher_page' %}active{% endif %}"
+                                   href="/researcher"><i class="bi bi-robot"></i> LLM 研究员</a></li>
+                            <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'compare' %}active{% endif %}"
                                    href="/compare"><i class="bi bi-columns-gap"></i> Alpha 对比</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'logs_page' %}active{% endif %}"

@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}市场状态{% endblock %}
+
+{% block head %}
+<style>
+    .regime-card { min-height: 200px; transition: all 0.3s; }
+    .regime-card:hover { transform: translateY(-3px); box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    .regime-icon { font-size: 3rem; }
+    .metric-big { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .config-table td { padding: 6px 12px; }
+    .config-table .changed { background: rgba(255,193,7,0.15); font-weight: 600; }
+    .override-btn { cursor: pointer; transition: all 0.2s; }
+    .override-btn:hover { transform: scale(1.05); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-cloud-sun"></i> 市场状态自适应</h2>
+
+    <!-- 当前状态大卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4">
+            <div class="card regime-card border-primary">
+                <div class="card-body text-center d-flex flex-column justify-content-center">
+                    <div id="regimeIcon" class="regime-icon text-primary mb-2"><i class="bi bi-activity"></i></div>
+                    <h3 id="regimeLabel" class="mb-1">加载中...</h3>
+                    <p id="regimeDesc" class="text-muted mb-0">正在获取市场数据...</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="row g-3">
+                <div class="col-md-3 col-6">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <div class="text-muted small">VIX 指数</div>
+                            <div class="metric-big" id="m-vix">-</div>
+                            <div class="small" id="m-vix-avg">20日均值: -</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <div class="text-muted small">实现波动率</div>
+                            <div class="metric-big" id="m-vol">-</div>
+                            <div class="small text-muted">年化 60 日</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <div class="text-muted small">市场趋势</div>
+                            <div class="metric-big" id="m-trend">-</div>
+                            <div class="small text-muted">50/200 日均线</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <div class="text-muted small">行业分散度</div>
+                            <div class="metric-big" id="m-dispersion">-</div>
+                            <div class="small text-muted">ETF 收益率极差</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左侧：生效配置 -->
+        <div class="col-lg-8">
+            <!-- 当前生效参数 -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-sliders"></i> 当前生效的自适应参数</span>
+                    <button class="btn btn-outline-primary btn-sm" onclick="refreshMarket()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新数据
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm config-table" id="configTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>参数</th>
+                                    <th>当前值</th>
+                                    <th>默认值</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody id="configBody">
+                                <tr><td colspan="4" class="text-center text-muted">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 状态说明 -->
+            <div class="card">
+                <div class="card-header"><i class="bi bi-lightbulb"></i> 市场状态对搜索策略的影响</div>
+                <div class="card-body" id="strategyImpact">
+                    <p class="text-muted">加载中...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：手动覆盖 + 历史 -->
+        <div class="col-lg-4">
+            <!-- 手动覆盖 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-hand-index"></i> 手动覆盖市场状态</div>
+                <div class="card-body">
+                    <p class="small text-muted mb-3">手动覆盖后将使用指定状态的参数配置，直到下次自动刷新</p>
+                    <div class="d-grid gap-2" id="overrideButtons">
+                        <button class="btn btn-outline-danger override-btn" onclick="overrideRegime('high_volatility')">
+                            <i class="bi bi-lightning"></i> 高波动
+                        </button>
+                        <button class="btn btn-outline-warning override-btn" onclick="overrideRegime('cautious')">
+                            <i class="bi bi-shield-exclamation"></i> 谨慎
+                        </button>
+                        <button class="btn btn-outline-info override-btn" onclick="overrideRegime('normal')">
+                            <i class="bi bi-activity"></i> 正常
+                        </button>
+                        <button class="btn btn-outline-success override-btn" onclick="overrideRegime('low_vol_bull')">
+                            <i class="bi bi-rocket-takeoff"></i> 低波动牛市
+                        </button>
+                        <button class="btn btn-outline-secondary override-btn" onclick="overrideRegime('low_vol_bear')">
+                            <i class="bi bi-graph-down-arrow"></i> 低波动熊市
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 状态历史 -->
+            <div class="card">
+                <div class="card-header"><i class="bi bi-clock-history"></i> 状态记录</div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-dark">
+                                <tr><th>时间</th><th>VIX</th><th>状态</th></tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <tr><td colspan="3" class="text-center text-muted py-2">暂无记录</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── 状态信息 ────────────────────────────────────────────────
+const REGIME_INFO = {
+    'high_volatility': { icon: 'bi-lightning', color: 'danger', label: '高波动' },
+    'cautious': { icon: 'bi-shield-exclamation', color: 'warning', label: '谨慎' },
+    'normal': { icon: 'bi-activity', color: 'info', label: '正常' },
+    'low_vol_bull': { icon: 'bi-rocket-takeoff', color: 'success', label: '低波动牛市' },
+    'low_vol_bear': { icon: 'bi-graph-down-arrow', color: 'secondary', label: '低波动熊市' },
+    'unknown': { icon: 'bi-question-circle', color: 'dark', label: '未知' },
+};
+
+const PARAM_LABELS = {
+    'SHARPE_S1_PASS': 'S1 通过门槛',
+    'SHARPE_FINAL': '最终 Sharpe 门槛',
+    'DECAYS': '衰减参数',
+    'NEUTRALIZATIONS': '中性化方式',
+    'UNIVERSES': 'Universe 范围',
+    'MAX_TURNOVER': '最大换手率',
+    'TEMPLATE_BIAS': '模板偏向',
+};
+
+const STRATEGY_DESC = {
+    'high_volatility': `<h5><i class="bi bi-lightning text-danger"></i> 高波动期策略</h5>
+        <ul><li>降低 Sharpe 门槛（信号更难找，但质量要求可适当放松）</li>
+        <li>偏向 <strong>均值回归</strong> 模板（高波动下反转效应更强）</li>
+        <li>强制 <strong>行业对冲</strong>（SUBINDUSTRY/INDUSTRY 中性化）</li>
+        <li>限制 Universe 为 <strong>TOP200/TOP500</strong>（流动性优先）</li>
+        <li>收紧换手率限制至 <strong>0.35</strong>（减少交易成本）</li>
+        <li>增加长 decay 参数（10/20/50），平滑短期噪声</li></ul>`,
+    'cautious': `<h5><i class="bi bi-shield-exclamation text-warning"></i> 谨慎期策略</h5>
+        <ul><li>适度降低门槛，增加对冲比例</li>
+        <li>保持均值回归和动量的平衡</li>
+        <li>Universe 适当收窄至 TOP1000 以内</li></ul>`,
+    'normal': `<h5><i class="bi bi-activity text-info"></i> 正常期策略</h5>
+        <ul><li>使用默认参数，全面搜索</li>
+        <li>所有模板类型均衡探索</li>
+        <li>标准 Universe 和中性化配置</li></ul>`,
+    'low_vol_bull': `<h5><i class="bi bi-rocket-takeoff text-success"></i> 低波动牛市策略</h5>
+        <ul><li>提高 Sharpe 门槛（市场平稳，要求更高质量）</li>
+        <li>偏向 <strong>动量/趋势</strong> 模板（低波动下趋势效应更强）</li>
+        <li>允许 <strong>MARKET/NONE</strong> 中性化（不需要过度对冲）</li>
+        <li>扩大 Universe 到 <strong>TOP3000</strong>（更多选股机会）</li>
+        <li>放宽换手率至 <strong>0.60</strong>（允许更多交易）</li>
+        <li>增加短 decay 参数（4/10/20），捕捉短期动量</li></ul>`,
+    'low_vol_bear': `<h5><i class="bi bi-graph-down-arrow text-secondary"></i> 低波动熊市策略</h5>
+        <ul><li>偏向基本面因子（现金流、盈利质量）</li>
+        <li>行业对冲为主，选股 alpha</li>
+        <li>中等 Universe 和换手率限制</li></ul>`,
+    'unknown': '<p class="text-muted">无法获取市场数据，使用默认配置</p>',
+};
+
+// ── 加载数据 ────────────────────────────────────────────────
+async function loadMarketState() {
+    const data = await apiFetch('/api/market/state').then(r => r.json());
+    const regime = data.regime || 'unknown';
+    const info = REGIME_INFO[regime] || REGIME_INFO['unknown'];
+    const config = data.config || {};
+
+    // 状态卡片
+    document.getElementById('regimeIcon').innerHTML = `<i class="bi ${info.icon} text-${info.color}"></i>`;
+    document.getElementById('regimeLabel').textContent = info.label;
+    document.getElementById('regimeLabel').className = `mb-1 text-${info.color}`;
+    document.getElementById('regimeDesc').textContent = config.desc || '';
+
+    // 指标
+    document.getElementById('m-vix').textContent = data.vix?.toFixed(1) || '-';
+    document.getElementById('m-vix').style.color = data.vix > 25 ? '#dc3545' : (data.vix > 18 ? '#ffc107' : '#198754');
+    document.getElementById('m-vix-avg').textContent = `20日均值: ${data.vix_avg?.toFixed(1) || '-'}`;
+    document.getElementById('m-vol').textContent = data.realized_vol ? (data.realized_vol * 100).toFixed(1) + '%' : '-';
+    document.getElementById('m-trend').textContent = data.trend === 'bullish' ? '📈 牛市' : (data.trend === 'bearish' ? '📉 熊市' : '-');
+    document.getElementById('m-trend').style.color = data.trend === 'bullish' ? '#198754' : '#dc3545';
+    document.getElementById('m-dispersion').textContent = data.sector_dispersion ? (data.sector_dispersion * 100).toFixed(2) + '%' : '-';
+
+    // 配置表
+    const defaults = REGIME_INFO['normal'] ? {} : {};
+    const tbody = document.getElementById('configBody');
+    const params = ['SHARPE_S1_PASS', 'SHARPE_FINAL', 'DECAYS', 'NEUTRALIZATIONS', 'UNIVERSES', 'MAX_TURNOVER', 'TEMPLATE_BIAS'];
+    tbody.innerHTML = params.map(p => {
+        const val = config[p];
+        const valStr = Array.isArray(val) ? val.join(', ') : (val ?? '-');
+        return `<tr>
+            <td><strong>${PARAM_LABELS[p] || p}</strong></td>
+            <td>${valStr}</td>
+            <td class="text-muted">-</td>
+            <td class="small text-muted">${p === 'TEMPLATE_BIAS' ? '模板类型偏好' : ''}</td>
+        </tr>`;
+    }).join('');
+
+    // 策略说明
+    document.getElementById('strategyImpact').innerHTML = STRATEGY_DESC[regime] || STRATEGY_DESC['unknown'];
+
+    // 更新覆盖按钮高亮
+    document.querySelectorAll('.override-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+}
+
+async function loadHistory() {
+    const data = await apiFetch('/api/market/history').then(r => r.json());
+    const tbody = document.getElementById('historyBody');
+    if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-2">暂无记录（点击"刷新数据"生成）</td></tr>';
+        return;
+    }
+    tbody.innerHTML = data.slice(0, 15).map(h => {
+        const info = REGIME_INFO[h.regime] || REGIME_INFO['unknown'];
+        return `<tr>
+            <td><small>${h.created_at || '-'}</small></td>
+            <td>${h.vix?.toFixed(1) || '-'}</td>
+            <td><span class="badge bg-${info.color}">${info.label}</span></td>
+        </tr>`;
+    }).join('');
+}
+
+async function refreshMarket() {
+    showToast('正在刷新市场数据...', 'info');
+    const resp = await apiFetch('/api/market/refresh', { method: 'POST' });
+    const data = await resp.json();
+    if (data.ok) {
+        showToast('市场数据已刷新', 'success');
+        loadMarketState();
+        loadHistory();
+    } else {
+        showToast('刷新失败', 'danger');
+    }
+}
+
+async function overrideRegime(regime) {
+    const info = REGIME_INFO[regime];
+    if (!confirm(`确定手动切换到 "${info.label}" 状态？`)) return;
+    const resp = await apiFetch('/api/market/override', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regime }),
+    });
+    const data = await resp.json();
+    if (data.ok) {
+        showToast(`已切换到 ${info.label}`, 'success');
+        loadMarketState();
+    }
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadMarketState();
+    loadHistory();
+});
+</script>
+{% endblock %}

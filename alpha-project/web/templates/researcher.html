@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+{% block title %}LLM 研究员{% endblock %}
+
+{% block head %}
+<style>
+    .hypothesis-card { border-left: 4px solid; transition: all 0.3s; }
+    .hypothesis-card:hover { background: rgba(13,110,253,0.05); }
+    .hypothesis-card.momentum { border-left-color: #42a5f5; }
+    .hypothesis-card.reversal { border-left-color: #ef5350; }
+    .hypothesis-card.dispersion { border-left-color: #ffa726; }
+    .hypothesis-card.fundamental { border-left-color: #66bb6a; }
+    .round-timeline { position: relative; padding-left: 30px; }
+    .round-timeline::before {
+        content: ''; position: absolute; left: 12px; top: 0; bottom: 0;
+        width: 2px; background: #dee2e6;
+    }
+    .round-dot {
+        position: absolute; left: 5px; top: 8px; width: 16px; height: 16px;
+        border-radius: 50%; background: #0d6efd; border: 2px solid #fff;
+    }
+    .research-console {
+        background: #1e1e1e; color: #d4d4d4; font-family: 'Cascadia Code', monospace;
+        font-size: 13px; padding: 12px; height: 200px; overflow-y: auto;
+        border-radius: 4px;
+    }
+    .research-console .info { color: #569cd6; }
+    .research-console .success { color: #6a9955; }
+    .research-console .warn { color: #ce9178; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-robot"></i> LLM 自主研究员</h2>
+
+    <div class="row g-4">
+        <!-- 左侧：控制面板 -->
+        <div class="col-lg-4">
+            <!-- 运行状态 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-activity"></i> 运行状态</div>
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <span id="runStatus" class="badge bg-secondary me-2">空闲</span>
+                        <span id="runInfo" class="text-muted small">等待启动</span>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-success" onclick="startResearch()" id="btnStart">
+                            <i class="bi bi-play-fill"></i> 启动研究
+                        </button>
+                        <button class="btn btn-danger" onclick="stopResearch()" id="btnStop" disabled>
+                            <i class="bi bi-stop-fill"></i> 停止
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 新建会话 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-plus-circle"></i> 研究配置</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">会话名称</label>
+                        <input type="text" class="form-control" id="sessionName"
+                               placeholder="例：分析师预期因子研究">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">初始假设</label>
+                        <textarea class="form-control" id="initHypothesis" rows="3"
+                                  placeholder="例：分析师预期修正动量在高波动市场中更有效"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">最大轮次</label>
+                        <select class="form-select" id="maxRounds">
+                            <option value="5">5 轮（快速验证）</option>
+                            <option value="10" selected>10 轮（标准研究）</option>
+                            <option value="20">20 轮（深度研究）</option>
+                            <option value="30">30 轮（极限探索）</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史会话 -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-clock-history"></i> 历史会话</span>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="loadSessions()">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div id="sessionList" class="list-group list-group-flush">
+                        <div class="list-group-item text-center text-muted py-3">加载中...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：研究进展 -->
+        <div class="col-lg-8">
+            <!-- 研究统计 -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-3 col-6">
+                    <div class="card stat-card border-primary">
+                        <div class="card-body text-center">
+                            <div class="stat-value" id="s-rounds">0</div>
+                            <div class="stat-label">已完成轮次</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card stat-card border-success">
+                        <div class="card-body text-center">
+                            <div class="stat-value" id="s-alphas">0</div>
+                            <div class="stat-label">生成 Alpha 数</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card stat-card border-warning">
+                        <div class="card-body text-center">
+                            <div class="stat-value" id="s-passed">0</div>
+                            <div class="stat-label">通过验证</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="card stat-card border-info">
+                        <div class="card-body text-center">
+                            <div class="stat-value" id="s-best">-</div>
+                            <div class="stat-label">最佳 Sharpe</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 假设链时间线 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-bezier2"></i> 研究假设链</div>
+                <div class="card-body" id="hypothesisChain">
+                    <p class="text-muted text-center">启动研究后，假设链将在这里显示</p>
+                </div>
+            </div>
+
+            <!-- 研究控制台 -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-terminal"></i> 研究控制台</span>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="clearConsole()">清空</button>
+                </div>
+                <div class="card-body p-0">
+                    <div id="researchConsole" class="research-console">
+                        <span class="info">[系统]</span> LLM 自主研究员就绪。配置研究参数后点击"启动研究"开始。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let pollingInterval = null;
+
+// ── 启动研究 ────────────────────────────────────────────────
+async function startResearch() {
+    const name = document.getElementById('sessionName').value.trim() ||
+                 `研究会话 ${new Date().toLocaleString('zh-CN')}`;
+    const hypothesis = document.getElementById('initHypothesis').value.trim();
+    const maxRounds = parseInt(document.getElementById('maxRounds').value);
+
+    document.getElementById('btnStart').disabled = true;
+    document.getElementById('btnStop').disabled = false;
+
+    const resp = await apiFetch('/api/research/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, hypothesis, max_rounds: maxRounds }),
+    });
+    const data = await resp.json();
+
+    if (data.ok) {
+        appendConsole('info', `[系统] 研究会话已启动 (ID: ${data.session_id})`);
+        appendConsole('info', `[系统] 最大轮次: ${maxRounds}`);
+        if (hypothesis) appendConsole('info', `[假设] ${hypothesis}`);
+        startPolling();
+    } else {
+        appendConsole('warn', `[错误] ${data.error}`);
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnStop').disabled = true;
+    }
+}
+
+async function stopResearch() {
+    await apiFetch('/api/research/stop', { method: 'POST' });
+    appendConsole('warn', '[系统] 已发送停止信号...');
+    document.getElementById('btnStart').disabled = false;
+    document.getElementById('btnStop').disabled = true;
+    stopPolling();
+}
+
+// ── 轮询状态 ────────────────────────────────────────────────
+function startPolling() {
+    if (pollingInterval) clearInterval(pollingInterval);
+    pollingInterval = setInterval(pollResearchStatus, 3000);
+}
+
+function stopPolling() {
+    if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
+}
+
+async function pollResearchStatus() {
+    const data = await apiFetch('/api/research/status').then(r => r.json());
+
+    if (!data.running) {
+        stopPolling();
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnStop').disabled = true;
+        document.getElementById('runStatus').textContent = '已完成';
+        document.getElementById('runStatus').className = 'badge bg-success me-2';
+        appendConsole('success', '[系统] 研究会话已完成');
+        loadSessions();
+        return;
+    }
+
+    const session = data.session;
+    const rounds = data.rounds || [];
+
+    // 更新统计
+    document.getElementById('s-rounds').textContent = session.total_rounds || 0;
+    document.getElementById('s-alphas').textContent = session.total_alphas || 0;
+    document.getElementById('s-best').textContent = session.best_sharpe?.toFixed(3) || '-';
+    document.getElementById('runStatus').textContent = '运行中';
+    document.getElementById('runStatus').className = 'badge bg-warning me-2';
+    document.getElementById('runInfo').textContent = `轮次 ${session.total_rounds || 0}`;
+
+    // 计算通过数
+    const totalPassed = rounds.reduce((sum, r) => sum + (r.expressions_passed || 0), 0);
+    document.getElementById('s-passed').textContent = totalPassed;
+
+    // 更新假设链
+    renderHypothesisChain(rounds);
+
+    // 更新控制台
+    if (rounds.length > 0) {
+        const last = rounds[rounds.length - 1];
+        appendConsole('success', `[轮次 ${last.round_num}] 假设: ${(last.hypothesis||'').substring(0, 80)}...`);
+        appendConsole('info', `  → 生成 ${last.expressions_generated} 个, 通过 ${last.expressions_passed} 个, 最佳 Sharpe: ${(last.best_sharpe||0).toFixed(3)}`);
+    }
+}
+
+// ── 假设链渲染 ──────────────────────────────────────────────
+function renderHypothesisChain(rounds) {
+    const container = document.getElementById('hypothesisChain');
+    if (!rounds.length) {
+        container.innerHTML = '<p class="text-muted text-center">暂无轮次数据</p>';
+        return;
+    }
+
+    container.innerHTML = `<div class="round-timeline">${rounds.map(r => {
+        const strategy = r.next_direction || 'balanced';
+        const passRate = r.expressions_generated > 0 ?
+            (r.expressions_passed / r.expressions_generated * 100).toFixed(0) : 0;
+        return `
+            <div class="mb-3 position-relative hypothesis-card ${strategy}" style="padding-left:15px">
+                <div class="round-dot" style="background:${getColorForStrategy(strategy)}"></div>
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <strong class="text-primary">轮次 ${r.round_num}</strong>
+                        <span class="badge bg-secondary ms-2">${strategy}</span>
+                    </div>
+                    <span class="badge bg-${r.best_sharpe >= 0.85 ? 'success' : (r.best_sharpe >= 0 ? 'info' : 'danger')}">
+                        Sharpe: ${(r.best_sharpe||0).toFixed(3)}
+                    </span>
+                </div>
+                <p class="mb-1 mt-1">${r.hypothesis || '-'}</p>
+                <div class="small text-muted">
+                    生成: ${r.expressions_generated} | 通过: ${r.expressions_passed} (${passRate}%)
+                    ${r.reflection ? ` | 反思: ${r.reflection.substring(0, 60)}...` : ''}
+                </div>
+            </div>`;
+    }).join('')}</div>`;
+}
+
+function getColorForStrategy(s) {
+    const map = { momentum: '#42a5f5', reversal: '#ef5350', dispersion: '#ffa726', fundamental: '#66bb6a' };
+    return map[s] || '#0d6efd';
+}
+
+// ── 控制台 ──────────────────────────────────────────────────
+function appendConsole(type, text) {
+    const div = document.getElementById('researchConsole');
+    const line = document.createElement('div');
+    line.className = type;
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+    div.appendChild(line);
+    div.scrollTop = div.scrollHeight;
+}
+
+function clearConsole() {
+    document.getElementById('researchConsole').innerHTML = '';
+}
+
+// ── 历史会话 ────────────────────────────────────────────────
+async function loadSessions() {
+    const data = await apiFetch('/api/research/sessions').then(r => r.json());
+    const container = document.getElementById('sessionList');
+
+    if (!data.length) {
+        container.innerHTML = '<div class="list-group-item text-center text-muted py-3">暂无历史会话</div>';
+        return;
+    }
+
+    container.innerHTML = data.map(s => `
+        <a href="#" class="list-group-item list-group-item-action" onclick="loadSessionDetail(${s.id}); return false;">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>${s.name || '未命名'}</strong>
+                    <br><small class="text-muted">${s.created_at || '-'}</small>
+                </div>
+                <div class="text-end">
+                    <span class="badge bg-${s.status === 'completed' ? 'success' : (s.status === 'running' ? 'warning' : 'secondary')}">
+                        ${s.status === 'completed' ? '已完成' : (s.status === 'running' ? '运行中' : s.status)}
+                    </span>
+                    <br><small>轮次: ${s.total_rounds} | Alpha: ${s.total_alphas}</small>
+                </div>
+            </div>
+        </a>
+    `).join('');
+}
+
+async function loadSessionDetail(sid) {
+    const data = await apiFetch(`/api/research/session/${sid}`).then(r => r.json());
+    const session = data.session;
+    const rounds = data.rounds || [];
+
+    document.getElementById('s-rounds').textContent = session.total_rounds || 0;
+    document.getElementById('s-alphas').textContent = session.total_alphas || 0;
+    document.getElementById('s-best').textContent = session.best_sharpe?.toFixed(3) || '-';
+    const totalPassed = rounds.reduce((sum, r) => sum + (r.expressions_passed || 0), 0);
+    document.getElementById('s-passed').textContent = totalPassed;
+
+    renderHypothesisChain(rounds);
+    appendConsole('info', `[系统] 加载历史会话: ${session.name} (${rounds.length} 轮)`);
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadSessions();
+    // 检查是否有正在运行的研究
+    pollResearchStatus();
+});
+</script>
+{% endblock %}

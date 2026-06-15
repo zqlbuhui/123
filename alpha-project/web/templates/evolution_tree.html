@@ -1,0 +1,391 @@
+{% extends "base.html" %}
+{% block title %}进化树{% endblock %}
+
+{% block head %}
+<style>
+    #treeContainer { width: 100%; height: 600px; background: #1a1a2e; border-radius: 8px; overflow: hidden; position: relative; }
+    #treeContainer svg { width: 100%; height: 100%; }
+    .node circle { stroke-width: 2px; cursor: pointer; transition: all 0.2s; }
+    .node circle:hover { stroke-width: 4px; filter: brightness(1.3); }
+    .node text { font-size: 11px; fill: #d4d4d4; }
+    .link { fill: none; stroke-opacity: 0.5; stroke-width: 1.5px; }
+    .tree-controls { position: absolute; top: 10px; right: 10px; z-index: 10; }
+    .detail-panel { max-height: 500px; overflow-y: auto; }
+    .mutation-badge { font-size: 0.7rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-diagram-3"></i> Alpha 进化树</h2>
+
+    <!-- 统计卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-primary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-primary"><i class="bi bi-diagram-3"></i></div>
+                    <div class="stat-value" id="stat-total">-</div>
+                    <div class="stat-label">进化节点数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-layers"></i></div>
+                    <div class="stat-value" id="stat-depth">-</div>
+                    <div class="stat-label">最大深度</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-warning">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-warning"><i class="bi bi-trophy"></i></div>
+                    <div class="stat-value" id="stat-best">-</div>
+                    <div class="stat-label">最高 Sharpe</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-bezier2"></i></div>
+                    <div class="stat-value" id="stat-types">-</div>
+                    <div class="stat-label">变异类型数</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左侧：进化树 -->
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-bezier2"></i> 进化树可视化</span>
+                    <div class="d-flex gap-2">
+                        <input type="text" class="form-control form-control-sm" id="searchInput"
+                               placeholder="搜索表达式..." style="width:200px">
+                        <button class="btn btn-outline-secondary btn-sm" onclick="resetZoom()">
+                            <i class="bi bi-arrows-fullscreen"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-0 position-relative">
+                    <div id="treeContainer">
+                        <div class="tree-controls">
+                            <div class="btn-group-vertical btn-group-sm">
+                                <button class="btn btn-dark" onclick="zoomIn()" title="放大"><i class="bi bi-plus"></i></button>
+                                <button class="btn btn-dark" onclick="zoomOut()" title="缩小"><i class="bi bi-dash"></i></button>
+                                <button class="btn btn-dark" onclick="resetZoom()" title="重置"><i class="bi bi-arrow-counterclockwise"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer small text-muted">
+                    <span class="me-3">● 节点大小 = Sharpe</span>
+                    <span class="me-3">● 节点颜色 = 评级</span>
+                    <span>● 连线颜色 = 变异类型</span>
+                </div>
+            </div>
+
+            <!-- 变异类型分布 -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> 变异类型分布</div>
+                <div class="card-body">
+                    <canvas id="mutationChart" height="80"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：详情面板 -->
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-info-circle"></i> 节点详情</div>
+                <div class="card-body detail-panel" id="nodeDetail">
+                    <p class="text-muted text-center">点击树节点查看详情</p>
+                </div>
+            </div>
+
+            <!-- 深度分布 -->
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-layers"></i> 深度分布</div>
+                <div class="card-body">
+                    <canvas id="depthChart" height="150"></canvas>
+                </div>
+            </div>
+
+            <!-- 图例 -->
+            <div class="card">
+                <div class="card-header"><i class="bi bi-palette"></i> 变异类型图例</div>
+                <div class="card-body small">
+                    <div class="d-flex flex-wrap gap-2" id="legendContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/d3@7.8.5/dist/d3.min.js"></script>
+<script>
+// ── 颜色映射 ────────────────────────────────────────────────
+const MUTATION_COLORS = {
+    'template_generate': '#4fc3f7',
+    'llm_generate': '#ab47bc',
+    's2_transform': '#66bb6a',
+    's3_transform': '#26a69a',
+    's4_flip': '#ef5350',
+    'sweep_param': '#ffa726',
+    'mutate_field': '#ec407a',
+    'evolve_wrap': '#7e57c2',
+    'evolve_deep': '#5c6bc0',
+    'tune_param': '#8d6e63',
+    'crossover': '#78909c',
+    'seed': '#42a5f5',
+    'unknown': '#bdbdbd',
+};
+
+const SHARPE_COLORS = v => {
+    if (v >= 1.5) return '#4caf50';
+    if (v >= 1.0) '#66bb6a';
+    if (v >= 0.85) return '#42a5f5';
+    if (v >= 0.5) return '#ffa726';
+    if (v >= 0) return '#bdbdbd';
+    return '#ef5350';
+};
+
+const MUTATION_LABELS = {
+    'template_generate': '模板生成', 'llm_generate': 'LLM 生成',
+    's2_transform': 'S2 变换', 's3_transform': 'S3 变换', 's4_flip': 'S4 翻转',
+    'sweep_param': '参数扫描', 'mutate_field': '字段变异',
+    'evolve_wrap': '结构进化', 'evolve_deep': '深度进化',
+    'tune_param': '参数调优', 'crossover': '交叉繁殖', 'seed': '种子',
+};
+
+// ── 加载数据 ────────────────────────────────────────────────
+let treeData = [];
+let statsData = {};
+
+async function loadData() {
+    const [tree, stats] = await Promise.all([
+        apiFetch('/api/lineage/tree').then(r => r.json()),
+        apiFetch('/api/lineage/stats').then(r => r.json()),
+    ]);
+    treeData = tree;
+    statsData = stats;
+
+    // 统计卡片
+    document.getElementById('stat-total').textContent = stats.total || tree.length;
+    document.getElementById('stat-depth').textContent = stats.max_depth || 0;
+    const allSharpe = flattenTree(tree).map(n => n.sharpe || 0);
+    document.getElementById('stat-best').textContent = Math.max(...allSharpe, 0).toFixed(3);
+    document.getElementById('stat-types').textContent = stats.by_type?.length || 0;
+
+    renderTree(tree);
+    renderDepthChart(stats.by_depth || []);
+    renderMutationChart(stats.by_type || []);
+    renderLegend();
+}
+
+function flattenTree(nodes) {
+    let result = [];
+    for (const n of nodes) {
+        result.push(n);
+        if (n.children?.length) result.push(...flattenTree(n.children));
+    }
+    return result;
+}
+
+// ── D3.js 树渲染 ────────────────────────────────────────────
+let svg, g, zoom;
+const margin = {top: 20, right: 120, bottom: 20, left: 120};
+
+function renderTree(data) {
+    const container = document.getElementById('treeContainer');
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+
+    d3.select('#treeContainer svg').remove();
+
+    svg = d3.select('#treeContainer').append('svg')
+        .attr('width', width).attr('height', height);
+
+    zoom = d3.zoom()
+        .scaleExtent([0.1, 4])
+        .on('zoom', (event) => g.attr('transform', event.transform));
+
+    svg.call(zoom);
+    g = svg.append('g').attr('transform', `translate(${margin.left},${height/2})`);
+
+    // 如果没有数据，显示提示
+    if (!data.length) {
+        g.append('text').attr('x', 0).attr('y', 0)
+            .attr('text-anchor', 'middle').attr('fill', '#666')
+            .text('暂无进化树数据 — 引擎运行后将自动构建');
+        return;
+    }
+
+    // 构建层级数据
+    const root = d3.hierarchy(data[0]);
+    const treeLayout = d3.tree().nodeSize([30, 200]);
+    treeLayout(root);
+
+    // 绘制连线
+    g.selectAll('.link')
+        .data(root.links())
+        .join('path')
+        .attr('class', 'link')
+        .attr('d', d3.linkHorizontal()
+            .x(d => d.y).y(d => d.x))
+        .attr('stroke', d => {
+            const mt = d.target.data.mutation_type || 'unknown';
+            return MUTATION_COLORS[mt] || '#666';
+        });
+
+    // 绘制节点
+    const nodes = g.selectAll('.node')
+        .data(root.descendants())
+        .join('g')
+        .attr('class', 'node')
+        .attr('transform', d => `translate(${d.y},${d.x})`)
+        .on('click', (event, d) => showDetail(d.data));
+
+    nodes.append('circle')
+        .attr('r', d => Math.max(4, Math.min(15, (d.data.sharpe || 0) * 10 + 3)))
+        .attr('fill', d => SHARPE_COLORS(d.data.sharpe || 0))
+        .attr('stroke', d => MUTATION_COLORS[d.data.mutation_type] || '#666');
+
+    nodes.append('text')
+        .attr('dy', '0.35em')
+        .attr('x', d => d.children ? -10 : 10)
+        .attr('text-anchor', d => d.children ? 'end' : 'start')
+        .text(d => d.data.name?.substring(0, 40) || '')
+        .attr('fill', '#d4d4d4');
+}
+
+function showDetail(data) {
+    const panel = document.getElementById('nodeDetail');
+    const color = SHARPE_COLORS(data.sharpe || 0);
+    const mtColor = MUTATION_COLORS[data.mutation_type] || '#666';
+    const mtLabel = MUTATION_LABELS[data.mutation_type] || data.mutation_type;
+
+    panel.innerHTML = `
+        <div class="mb-3">
+            <strong>表达式</strong>
+            <div class="mt-1 p-2" style="background:#1e1e1e;color:#d4d4d4;font-family:monospace;font-size:12px;border-radius:4px;word-break:break-all">
+                ${data.full_expression || data.name || '-'}
+            </div>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-6">
+                <div class="text-muted small">Sharpe</div>
+                <div style="color:${color};font-size:1.2rem;font-weight:700">${(data.sharpe||0).toFixed(4)}</div>
+            </div>
+            <div class="col-6">
+                <div class="text-muted small">变异类型</div>
+                <span class="badge mutation-badge" style="background:${mtColor}">${mtLabel}</span>
+            </div>
+            <div class="col-6">
+                <div class="text-muted small">深度</div>
+                <div>${data.depth || 0}</div>
+            </div>
+            <div class="col-6">
+                <div class="text-muted small">阶段</div>
+                <div>${data.stage || '-'}</div>
+            </div>
+        </div>
+        ${data.children?.length ? `
+        <div>
+            <strong>后代 (${data.children.length})</strong>
+            <div class="mt-1" style="max-height:200px;overflow-y:auto">
+                ${data.children.map(c => `
+                    <div class="d-flex justify-content-between align-items-center border-bottom py-1">
+                        <code class="small">${(c.name||'').substring(0,40)}</code>
+                        <span class="badge" style="background:${SHARPE_COLORS(c.sharpe||0)}">${(c.sharpe||0).toFixed(2)}</span>
+                    </div>
+                `).join('')}
+            </div>
+        </div>` : ''}
+    `;
+}
+
+// ── 缩放控制 ────────────────────────────────────────────────
+function zoomIn() { svg.transition().call(zoom.scaleBy, 1.5); }
+function zoomOut() { svg.transition().call(zoom.scaleBy, 0.67); }
+function resetZoom() { svg.transition().call(zoom.transform, d3.zoomIdentity.translate(margin.left, 300).scale(0.8)); }
+
+// ── 搜索 ────────────────────────────────────────────────────
+document.getElementById('searchInput').addEventListener('input', function() {
+    const q = this.value.toLowerCase();
+    g.selectAll('.node circle')
+        .attr('opacity', d => !q || (d.data.full_expression||'').toLowerCase().includes(q) ? 1 : 0.2);
+    g.selectAll('.node text')
+        .attr('opacity', d => !q || (d.data.full_expression||'').toLowerCase().includes(q) ? 1 : 0.2);
+});
+
+// ── 图表 ────────────────────────────────────────────────────
+function renderDepthChart(data) {
+    if (!data.length) return;
+    new Chart(document.getElementById('depthChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(d => `深度 ${d.depth}`),
+            datasets: [{
+                label: '节点数',
+                data: data.map(d => d.cnt),
+                backgroundColor: 'rgba(13,110,253,0.6)',
+                borderColor: 'rgba(13,110,253,1)',
+                borderWidth: 1,
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+}
+
+function renderMutationChart(data) {
+    if (!data.length) return;
+    const colors = data.map(d => MUTATION_COLORS[d.mutation_type] || '#666');
+    new Chart(document.getElementById('mutationChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(d => MUTATION_LABELS[d.mutation_type] || d.mutation_type),
+            datasets: [{
+                label: '数量',
+                data: data.map(d => d.cnt),
+                backgroundColor: colors.map(c => c + '99'),
+                borderColor: colors,
+                borderWidth: 1,
+            }, {
+                label: '平均 Sharpe',
+                data: data.map(d => d.avg_sharpe || 0),
+                type: 'line',
+                borderColor: '#ffa726',
+                backgroundColor: 'transparent',
+                yAxisID: 'y1',
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: '数量' } },
+                y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'Sharpe' }, grid: { drawOnChartArea: false } },
+            }
+        }
+    });
+}
+
+function renderLegend() {
+    const container = document.getElementById('legendContainer');
+    container.innerHTML = Object.entries(MUTATION_LABELS).map(([k, v]) =>
+        `<span class="badge" style="background:${MUTATION_COLORS[k]}">${v}</span>`
+    ).join('');
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', loadData);
+</script>
+{% endblock %}

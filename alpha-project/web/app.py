@@ -171,6 +171,203 @@ def load_csv_rows(path, max_rows=500):
     return rows
 
 
+# ── 进化树数据库初始化 ─────────────────────────────────────
+def _init_lineage_db():
+    """初始化进化树 lineage 表 + 扩展 alphas 表"""
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    try:
+        # 检查 alphas 表是否已有 lineage 列
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(alphas)").fetchall()]
+        if 'parent_expression' not in cols:
+            conn.execute("ALTER TABLE alphas ADD COLUMN parent_expression TEXT")
+        if 'mutation_type' not in cols:
+            conn.execute("ALTER TABLE alphas ADD COLUMN mutation_type TEXT")
+        if 'generation_depth' not in cols:
+            conn.execute("ALTER TABLE alphas ADD COLUMN generation_depth INTEGER DEFAULT 0")
+    except Exception:
+        pass
+
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS alpha_lineage (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_expression TEXT NOT NULL,
+            parent_expression TEXT,
+            mutation_type TEXT NOT NULL,
+            generation_depth INTEGER DEFAULT 0,
+            child_sharpe REAL,
+            parent_sharpe REAL,
+            improvement REAL,
+            created_at TEXT DEFAULT (datetime('now','localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_lineage_parent ON alpha_lineage(parent_expression);
+        CREATE INDEX IF NOT EXISTS idx_lineage_child ON alpha_lineage(child_expression);
+
+        CREATE TABLE IF NOT EXISTS research_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT,
+            hypothesis TEXT,
+            status TEXT DEFAULT 'running',
+            total_rounds INTEGER DEFAULT 0,
+            total_alphas INTEGER DEFAULT 0,
+            best_sharpe REAL DEFAULT 0,
+            research_log TEXT,
+            created_at TEXT DEFAULT (datetime('now','localtime')),
+            finished_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS research_rounds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER,
+            round_num INTEGER,
+            hypothesis TEXT,
+            expressions_generated INTEGER DEFAULT 0,
+            expressions_passed INTEGER DEFAULT 0,
+            best_sharpe REAL DEFAULT 0,
+            reflection TEXT,
+            next_direction TEXT,
+            created_at TEXT DEFAULT (datetime('now','localtime'))
+        );
+
+        CREATE TABLE IF NOT EXISTS market_state_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vix REAL,
+            realized_vol REAL,
+            trend TEXT,
+            regime TEXT,
+            sector_dispersion REAL,
+            config_snapshot TEXT,
+            created_at TEXT DEFAULT (datetime('now','localtime'))
+        );
+    """)
+    conn.commit()
+    conn.close()
+
+
+_init_lineage_db()
+
+
+# ── 市场状态工具 ────────────────────────────────────────────
+MARKET_STATE_CACHE = {"state": None, "updated_at": 0}
+MARKET_CACHE_TTL = 3600  # 1 小时缓存
+
+
+def fetch_market_state():
+    """获取当前市场状态（从 Yahoo Finance）"""
+    import subprocess as sp
+    try:
+        # 用 yfinance 获取数据
+        result = sp.run(
+            [sys.executable, "-c", """
+import yfinance as yf
+import json
+vix = yf.Ticker("^VIX").history(period="1mo")
+spy = yf.Ticker("SPY").history(period="6mo")
+spy_ret = spy['Close'].pct_change().dropna()
+import numpy as np
+realized_vol = float(spy_ret.std() * (252**0.5))
+vix_current = float(vix['Close'].iloc[-1])
+vix_avg = float(vix['Close'].mean())
+spy_50 = float(spy['Close'].iloc[-50:].mean())
+spy_200 = float(spy['Close'].iloc[-200:].mean()) if len(spy) >= 200 else spy_50
+trend = "bullish" if spy_50 > spy_200 else "bearish"
+sectors = ['XLF','XLE','XLK','XLV','XLI','XLP','XLU','XLB','XLRE']
+sr = []
+for s in sectors:
+    try:
+        e = yf.Ticker(s).history(period="1mo")
+        sr.append(float(e['Close'].pct_change().mean()))
+    except: pass
+disp = max(sr) - min(sr) if sr else 0
+print(json.dumps({"vix": vix_current, "vix_avg": round(vix_avg,2), "realized_vol": round(realized_vol,4), "trend": trend, "sector_dispersion": round(disp,4)}))
+"""],
+            capture_output=True, text=True, timeout=60
+        )
+        if result.returncode == 0:
+            data = json.loads(result.stdout.strip().split('\n')[-1])
+            data['regime'] = _classify_regime(data['vix'], data['realized_vol'], data['trend'])
+            data['updated_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
+            return data
+    except Exception:
+        pass
+    # 降级：返回默认值
+    return {"vix": 0, "vix_avg": 0, "realized_vol": 0, "trend": "unknown",
+            "sector_dispersion": 0, "regime": "unknown", "updated_at": "N/A"}
+
+
+def _classify_regime(vix, vol, trend):
+    """分类市场状态"""
+    if vix > 30 or vol > 0.25:
+        return 'high_volatility'
+    elif vix > 20:
+        return 'cautious' if trend == 'bearish' else 'normal'
+    else:
+        return 'low_vol_bull' if trend == 'bullish' else 'low_vol_bear'
+
+
+def get_market_state_cached():
+    """带缓存的市场状态获取"""
+    now = time.time()
+    if MARKET_STATE_CACHE["state"] and now - MARKET_STATE_CACHE["updated_at"] < MARKET_CACHE_TTL:
+        return MARKET_STATE_CACHE["state"]
+    state = fetch_market_state()
+    MARKET_STATE_CACHE["state"] = state
+    MARKET_STATE_CACHE["updated_at"] = now
+    return state
+
+
+# ── 市场状态参数映射 ────────────────────────────────────────
+REGIME_CONFIG = {
+    'high_volatility': {
+        'label': '高波动', 'icon': 'bi-lightning', 'color': 'danger',
+        'desc': 'VIX>30 或波动率>25%：偏向防御，均值回归，行业对冲',
+        'SHARPE_S1_PASS': 0.04, 'SHARPE_FINAL': 0.70,
+        'DECAYS': [10, 20, 50], 'NEUTRALIZATIONS': ['SUBINDUSTRY', 'INDUSTRY'],
+        'UNIVERSES': ['TOP200', 'TOP500'], 'MAX_TURNOVER': 0.35,
+        'TEMPLATE_BIAS': 'mean_reversion',
+    },
+    'cautious': {
+        'label': '谨慎', 'icon': 'bi-shield-exclamation', 'color': 'warning',
+        'desc': 'VIX 20-30 且趋势下行：降低风险，增加对冲',
+        'SHARPE_S1_PASS': 0.05, 'SHARPE_FINAL': 0.75,
+        'DECAYS': [10, 20, 50], 'NEUTRALIZATIONS': ['INDUSTRY', 'SUBINDUSTRY', 'SECTOR'],
+        'UNIVERSES': ['TOP200', 'TOP500', 'TOP1000'], 'MAX_TURNOVER': 0.40,
+        'TEMPLATE_BIAS': 'mixed',
+    },
+    'normal': {
+        'label': '正常', 'icon': 'bi-activity', 'color': 'info',
+        'desc': 'VIX 15-20，正常市场：保持默认策略',
+        'SHARPE_S1_PASS': 0.06, 'SHARPE_FINAL': 0.85,
+        'DECAYS': [4, 10, 20], 'NEUTRALIZATIONS': ['SUBINDUSTRY', 'INDUSTRY', 'SECTOR', 'MARKET'],
+        'UNIVERSES': ['TOP200', 'TOP500', 'TOP1000', 'TOP3000'], 'MAX_TURNOVER': 0.50,
+        'TEMPLATE_BIAS': 'balanced',
+    },
+    'low_vol_bull': {
+        'label': '低波动牛市', 'icon': 'bi-rocket-takeoff', 'color': 'success',
+        'desc': 'VIX<15 且趋势上行：进攻模式，偏向动量',
+        'SHARPE_S1_PASS': 0.10, 'SHARPE_FINAL': 1.00,
+        'DECAYS': [4, 10, 20], 'NEUTRALIZATIONS': ['INDUSTRY', 'SECTOR', 'MARKET'],
+        'UNIVERSES': ['TOP500', 'TOP1000', 'TOP3000'], 'MAX_TURNOVER': 0.60,
+        'TEMPLATE_BIAS': 'momentum',
+    },
+    'low_vol_bear': {
+        'label': '低波动熊市', 'icon': 'bi-graph-down-arrow', 'color': 'secondary',
+        'desc': 'VIX<15 但趋势下行：选股模式，偏向基本面',
+        'SHARPE_S1_PASS': 0.08, 'SHARPE_FINAL': 0.85,
+        'DECAYS': [10, 20, 50], 'NEUTRALIZATIONS': ['SUBINDUSTRY', 'INDUSTRY'],
+        'UNIVERSES': ['TOP200', 'TOP500', 'TOP1000'], 'MAX_TURNOVER': 0.45,
+        'TEMPLATE_BIAS': 'fundamental',
+    },
+    'unknown': {
+        'label': '未知', 'bi-question-circle': 'bi-question-circle', 'color': 'dark',
+        'desc': '无法获取市场数据',
+        'SHARPE_S1_PASS': 0.06, 'SHARPE_FINAL': 0.85,
+        'DECAYS': [4, 10, 20], 'NEUTRALIZATIONS': ['SUBINDUSTRY', 'INDUSTRY', 'SECTOR'],
+        'UNIVERSES': ['TOP200', 'TOP500', 'TOP1000', 'TOP3000'], 'MAX_TURNOVER': 0.50,
+        'TEMPLATE_BIAS': 'balanced',
+    },
+}
+
+
 # ── 页面路由 ────────────────────────────────────────────────
 @app.route("/")
 @login_required
@@ -1702,6 +1899,502 @@ def api_tasks_types():
         {"type": "download_fundamentals", "name": "下载基本面数据", "desc": "从 yfinance 下载季度财务报表"},
         {"type": "sync_alphas", "name": "同步 Alpha", "desc": "从 WQ Brain 平台同步已有 Alpha"},
     ])
+
+
+# ═══════════════════════════════════════════════════════════════
+# 第四部分：进化树可视化
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/evolution-tree")
+@login_required
+def evolution_tree():
+    """进化树可视化页面"""
+    return render_template("evolution_tree.html")
+
+
+@app.route("/api/lineage/tree")
+@login_required
+def api_lineage_tree():
+    """获取进化树数据（嵌套 JSON）"""
+    # 从 alphas 表查询有 lineage 信息的记录
+    rows = query("""
+        SELECT expression, parent_expression, mutation_type, generation_depth,
+               is_sharpe, stage, template, created_at
+        FROM alphas
+        WHERE mutation_type IS NOT NULL
+        ORDER BY generation_depth, created_at
+    """)
+
+    # 构建节点映射
+    nodes = {}
+    roots = []
+    for r in rows:
+        expr = r['expression']
+        nodes[expr] = {
+            'name': expr[:80] + ('...' if len(expr) > 80 else ''),
+            'full_expression': expr,
+            'sharpe': r['is_sharpe'] or 0,
+            'mutation_type': r['mutation_type'] or 'unknown',
+            'depth': r['generation_depth'] or 0,
+            'stage': r['stage'] or '',
+            'template': r['template'] or '',
+            'created_at': r['created_at'] or '',
+            'children': [],
+        }
+        parent = r['parent_expression']
+        if parent and parent in nodes:
+            nodes[parent]['children'].append(nodes[expr])
+        elif not parent:
+            roots.append(nodes[expr])
+
+    # 如果没有 lineage 数据，从 funnel CSV 推断
+    if not roots:
+        roots = _infer_lineage_from_funnel()
+
+    return jsonify(roots[:100])  # 限制返回数量
+
+
+def _infer_lineage_from_funnel():
+    """从 funnel CSV 推断进化关系"""
+    rows = load_csv_rows(FUNNEL_CSV, max_rows=2000)
+    nodes = {}
+    roots = []
+
+    for r in rows:
+        expr = r.get('expression', '')
+        track = r.get('track', '')
+        if not expr:
+            continue
+
+        mutation_type = 'template_generate'
+        depth = 0
+        parent = None
+
+        if 'S2' in track:
+            mutation_type = 's2_transform'
+            depth = 1
+        elif 'S3' in track:
+            mutation_type = 's3_transform'
+            depth = 2
+        elif 'TUNE' in track:
+            mutation_type = 'tune_param'
+            depth = 2
+        elif 'Crossover' in track:
+            mutation_type = 'crossover'
+            depth = 1
+        elif 'LLM' in track:
+            mutation_type = 'llm_generate'
+            depth = 0
+
+        try:
+            sharpe = float(r.get('sharpe', 0) or 0)
+        except (ValueError, TypeError):
+            sharpe = 0
+
+        nodes[expr] = {
+            'name': expr[:80] + ('...' if len(expr) > 80 else ''),
+            'full_expression': expr,
+            'sharpe': round(sharpe, 4),
+            'mutation_type': mutation_type,
+            'depth': depth,
+            'stage': r.get('stage', ''),
+            'template': r.get('track', ''),
+            'created_at': '',
+            'children': [],
+        }
+
+        if depth == 0:
+            roots.append(nodes[expr])
+
+    # 尝试建立父子关系（S2 包含 S1 表达式）
+    for expr, node in nodes.items():
+        if node['depth'] > 0:
+            # 寻找可能的父节点
+            for parent_expr, parent_node in nodes.items():
+                if parent_node['depth'] == node['depth'] - 1 and \
+                   parent_expr != expr and \
+                   parent_expr in expr:
+                    parent_node['children'].append(node)
+                    break
+            else:
+                roots.append(node)
+
+    return roots
+
+
+@app.route("/api/lineage/stats")
+@login_required
+def api_lineage_stats():
+    """进化树统计"""
+    total = query_one("SELECT COUNT(*) as c FROM alphas WHERE mutation_type IS NOT NULL")['c']
+    max_depth = query_one("SELECT MAX(generation_depth) as d FROM alphas")['d'] or 0
+    by_type = query("""
+        SELECT mutation_type, COUNT(*) as cnt, AVG(is_sharpe) as avg_sharpe
+        FROM alphas WHERE mutation_type IS NOT NULL
+        GROUP BY mutation_type ORDER BY cnt DESC
+    """)
+    by_depth = query("""
+        SELECT generation_depth as depth, COUNT(*) as cnt, MAX(is_sharpe) as max_sharpe
+        FROM alphas WHERE generation_depth > 0
+        GROUP BY generation_depth ORDER BY depth
+    """)
+    return jsonify({
+        'total': total,
+        'max_depth': max_depth,
+        'by_type': by_type,
+        'by_depth': by_depth,
+    })
+
+
+@app.route("/api/lineage/search")
+@login_required
+def api_lineage_search():
+    """搜索进化树节点"""
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify([])
+    rows = query("""
+        SELECT expression, is_sharpe, mutation_type, generation_depth, stage
+        FROM alphas
+        WHERE expression LIKE ? OR field1 LIKE ? OR field2 LIKE ?
+        ORDER BY is_sharpe DESC LIMIT 50
+    """, (f"%{q}%", f"%{q}%", f"%{q}%"))
+    return jsonify(rows)
+
+
+# ═══════════════════════════════════════════════════════════════
+# 第五部分：市场状态自适应
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/market")
+@login_required
+def market_dashboard():
+    """市场状态仪表盘"""
+    return render_template("market.html")
+
+
+@app.route("/api/market/state")
+@login_required
+def api_market_state():
+    """当前市场状态"""
+    state = get_market_state_cached()
+    regime = state.get('regime', 'unknown')
+    config = REGIME_CONFIG.get(regime, REGIME_CONFIG['unknown'])
+    return jsonify({**state, 'config': config})
+
+
+@app.route("/api/market/config")
+@login_required
+def api_market_config():
+    """当前生效的自适应参数配置"""
+    state = get_market_state_cached()
+    regime = state.get('regime', 'unknown')
+    config = REGIME_CONFIG.get(regime, REGIME_CONFIG['unknown'])
+    # 对比默认值
+    defaults = REGIME_CONFIG['normal']
+    diff = {}
+    for k, v in config.items():
+        if k in defaults and defaults[k] != v:
+            diff[k] = {'current': v, 'default': defaults[k]}
+    return jsonify({'regime': regime, 'config': config, 'diff': diff})
+
+
+@app.route("/api/market/refresh", methods=["POST"])
+@login_required
+def api_market_refresh():
+    """强制刷新市场数据"""
+    MARKET_STATE_CACHE["updated_at"] = 0  # 清除缓存
+    state = get_market_state_cached()
+    # 记录到数据库
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.execute("""
+        INSERT INTO market_state_log (vix, realized_vol, trend, regime, sector_dispersion, config_snapshot)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (state['vix'], state['realized_vol'], state['trend'],
+          state['regime'], state['sector_dispersion'],
+          json.dumps(REGIME_CONFIG.get(state['regime'], {}))))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "state": state})
+
+
+@app.route("/api/market/history")
+@login_required
+def api_market_history():
+    """市场状态历史"""
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute("SELECT * FROM market_state_log ORDER BY id DESC LIMIT 30").fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/market/override", methods=["POST"])
+@login_required
+def api_market_override():
+    """手动覆盖市场状态"""
+    data = request.get_json()
+    regime = data.get("regime", "")
+    if regime not in REGIME_CONFIG:
+        return jsonify({"error": "无效的市场状态"}), 400
+    # 覆盖缓存
+    MARKET_STATE_CACHE["state"] = {
+        **(MARKET_STATE_CACHE["state"] or {}),
+        "regime": regime,
+        "override": True,
+        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    MARKET_STATE_CACHE["updated_at"] = time.time()
+    return jsonify({"ok": True, "regime": regime, "config": REGIME_CONFIG[regime]})
+
+
+# ═══════════════════════════════════════════════════════════════
+# 第六部分：LLM 自主研究员
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/researcher")
+@login_required
+def researcher_page():
+    """LLM 自主研究员页面"""
+    return render_template("researcher.html")
+
+
+@app.route("/api/research/sessions")
+@login_required
+def api_research_sessions():
+    """研究会话列表"""
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute("SELECT * FROM research_sessions ORDER BY id DESC").fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/research/session/<int:sid>")
+@login_required
+def api_research_session_detail(sid):
+    """研究会话详情 + 轮次"""
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    session = conn.execute("SELECT * FROM research_sessions WHERE id=?", (sid,)).fetchone()
+    rounds = conn.execute(
+        "SELECT * FROM research_rounds WHERE session_id=? ORDER BY round_num", (sid,)
+    ).fetchall()
+    conn.close()
+    if not session:
+        return jsonify({"error": "会话不存在"}), 404
+    return jsonify({"session": dict(session), "rounds": [dict(r) for r in rounds]})
+
+
+# 研究员运行状态
+_research_running = False
+_research_thread = None
+
+
+@app.route("/api/research/start", methods=["POST"])
+@login_required
+def api_research_start():
+    """启动研究会话"""
+    global _research_running, _research_thread
+    if _research_running:
+        return jsonify({"error": "已有研究会话在运行"}), 400
+
+    data = request.get_json()
+    name = data.get("name", f"研究会话 {time.strftime('%m-%d %H:%M')}")
+    hypothesis = data.get("hypothesis", "")
+    max_rounds = min(int(data.get("max_rounds", 10)), 30)
+
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    cur = conn.execute(
+        "INSERT INTO research_sessions (name, hypothesis, status) VALUES (?, ?, 'running')",
+        (name, hypothesis)
+    )
+    session_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+    def run_research():
+        global _research_running
+        _research_running = True
+        try:
+            _run_research_loop(session_id, max_rounds)
+        finally:
+            _research_running = False
+            conn2 = sqlite3.connect(TASK_DB_PATH, timeout=10)
+            conn2.execute(
+                "UPDATE research_sessions SET status='completed', finished_at=datetime('now','localtime') WHERE id=?",
+                (session_id,)
+            )
+            conn2.commit()
+            conn2.close()
+
+    _research_thread = threading.Thread(target=run_research, daemon=True)
+    _research_thread.start()
+
+    return jsonify({"ok": True, "session_id": session_id})
+
+
+@app.route("/api/research/stop", methods=["POST"])
+@login_required
+def api_research_stop():
+    """停止研究会话"""
+    global _research_running
+    _research_running = False
+    return jsonify({"ok": True})
+
+
+@app.route("/api/research/status")
+@login_required
+def api_research_status():
+    """当前研究状态"""
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    running = conn.execute("SELECT * FROM research_sessions WHERE status='running'").fetchone()
+    if running:
+        rounds = conn.execute(
+            "SELECT * FROM research_rounds WHERE session_id=? ORDER BY round_num",
+            (running['id'],)
+        ).fetchall()
+        conn.close()
+        return jsonify({
+            "running": True,
+            "session": dict(running),
+            "rounds": [dict(r) for r in rounds],
+        })
+    conn.close()
+    return jsonify({"running": False})
+
+
+def _run_research_loop(session_id, max_rounds):
+    """执行研究循环（在后台线程中运行）"""
+    # 读取当前最佳 Alpha 作为参考
+    top_alphas = query(
+        "SELECT expression, is_sharpe FROM alphas WHERE is_sharpe IS NOT NULL "
+        "ORDER BY is_sharpe DESC LIMIT 10"
+    )
+    top_text = "\n".join(f"  Sharpe={a['is_sharpe']:.3f}: {a['expression'][:80]}" for a in top_alphas)
+
+    # 读取知识库
+    kb = load_json(KB_PATH, default={})
+    kb_summary = f"模板数: {len(kb.get('weights', {}).get('templates', {}))}, " \
+                 f"字段数: {len(kb.get('weights', {}).get('fields', {}))}"
+
+    research_memory = []
+
+    for round_num in range(1, max_rounds + 1):
+        if not _research_running:
+            break
+
+        # Phase 1: LLM 提出假设
+        memory_text = "\n".join(f"  轮次{m['round']}: {m['summary']}" for m in research_memory[-5:])
+        hypothesis_prompt = f"""你是一个量化研究员。基于以下信息提出下一个研究假设。
+
+当前最佳 Alpha：
+{top_text}
+
+知识库概况：{kb_summary}
+
+研究记忆（最近轮次）：
+{memory_text or "这是第一轮"}
+
+请输出 JSON（不要 markdown 包裹）：
+{{"hypothesis": "假设描述", "target_fields": ["字段1", "字段2"], "strategy": "momentum/reversal/dispersion/correlation", "rationale": "为什么可能有效"}}"""
+
+        # 这里需要调用 LLM API — 简化版本：使用模板生成
+        hypothesis = _llm_propose_hypothesis(hypothesis_prompt, round_num)
+
+        # Phase 2: 基于假设生成表达式
+        expressions = _generate_expressions_from_hypothesis(hypothesis)
+
+        # Phase 3: 验证表达式
+        passed = 0
+        best_sharpe = 0
+        for expr in expressions:
+            errors, _ = _validate_expression_lite(expr)
+            if not errors:
+                passed += 1
+
+        # Phase 4: 记录轮次
+        summary = f"假设: {hypothesis.get('hypothesis', '')[:60]}... → 生成{len(expressions)}个, 通过{passed}个"
+        research_memory.append({'round': round_num, 'summary': summary})
+
+        conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+        conn.execute("""
+            INSERT INTO research_rounds (session_id, round_num, hypothesis, expressions_generated,
+                expressions_passed, best_sharpe, reflection, next_direction)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (session_id, round_num, hypothesis.get('hypothesis', ''),
+              len(expressions), passed, best_sharpe,
+              hypothesis.get('rationale', ''),
+              hypothesis.get('strategy', '')))
+        conn.execute("""
+            UPDATE research_sessions SET total_rounds=?, total_alphas=total_alphas+?,
+            best_sharpe=MAX(best_sharpe, ?) WHERE id=?
+        """, (round_num, len(expressions), best_sharpe, session_id))
+        conn.commit()
+        conn.close()
+
+        time.sleep(2)  # 避免过快迭代
+
+
+def _llm_propose_hypothesis(prompt, round_num):
+    """LLM 提出假设（简化版本，使用模板）"""
+    import random
+    hypotheses = [
+        {"hypothesis": "分析师预期修正动量：预期上调趋势越强，未来收益越高",
+         "target_fields": ["anl4_eps_diluted_net", "anl4_target_price"],
+         "strategy": "momentum", "rationale": "分析师上调预期通常伴随正面信息"},
+        {"hypothesis": "估值偏离反转：目标价与股价偏离越大，反转概率越高",
+         "target_fields": ["anl4_target_price", "close"],
+         "strategy": "reversal", "rationale": "大偏离通常会被市场修正"},
+        {"hypothesis": "分歧度收敛：分析师意见分歧减小时，信号更可靠",
+         "target_fields": ["anl4_std_est", "anl4_mean_est"],
+         "strategy": "dispersion", "rationale": "共识形成时信号更稳定"},
+        {"hypothesis": "盈利惊喜延续：正向盈利惊喜后趋势可能延续",
+         "target_fields": ["anl4_actual_eps", "anl4_mean_est"],
+         "strategy": "momentum", "rationale": "盈利超预期的信息逐步被市场吸收"},
+        {"hypothesis": "现金流质量信号：高现金流收益率的股票有超额收益",
+         "target_fields": ["anl4_oper_cashflow", "anl4_est_capital_expenditure"],
+         "strategy": "fundamental", "rationale": "现金流质量是基本面强弱的核心指标"},
+    ]
+    return random.choice(hypotheses)
+
+
+def _generate_expressions_from_hypothesis(hypothesis):
+    """基于假设生成表达式"""
+    fields = hypothesis.get('target_fields', ['anl4_eps_diluted_net'])
+    strategy = hypothesis.get('strategy', 'momentum')
+    expressions = []
+
+    templates_map = {
+        'momentum': [
+            f"rank(ts_delta({fields[0]}, 20))",
+            f"rank(divide(ts_delta({fields[0]}, 10), ts_delta({fields[0]}, 20)))",
+            f"ts_rank({fields[0]}, 60)",
+        ],
+        'reversal': [
+            f"negate(rank(divide({fields[0]}, add(close, 0.001))))",
+            f"negate(ts_zscore({fields[0]}, 20))",
+            f"rank(negate(ts_delta({fields[0]}, 5)))",
+        ],
+        'dispersion': [
+            f"negate(rank(divide(ts_std_dev({fields[0]}, 60), add(ts_mean({fields[0]}, 60), 0.001))))",
+            f"rank(divide(ts_std_dev({fields[0]}, 20), add(abs(ts_mean({fields[0]}, 20)), 0.001)))",
+        ],
+        'fundamental': [
+            f"rank(divide({fields[0]}, add(close, 0.001)))",
+            f"rank(ts_delta({fields[0]}, 20))",
+            f"divide(rank({fields[0]}), rank(add(abs(ts_mean({fields[0]}, 60)), 0.001)))",
+        ],
+    }
+
+    templates = templates_map.get(strategy, templates_map['momentum'])
+    for t in templates:
+        expressions.append(t)
+        # 添加中性化变体
+        expressions.append(f"group_neutralize({t}, industry)")
+
+    return expressions
 
 
 # ── 启动 ────────────────────────────────────────────────────
