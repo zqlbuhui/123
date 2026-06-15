@@ -59,6 +59,12 @@
                                    href="/modes"><i class="bi bi-diagram-3"></i> 策略引擎</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'validator' %}active{% endif %}"
                                    href="/validator"><i class="bi bi-check-circle"></i> 表达式测试台</a></li>
+                            <li><a class="dropdown-item {% if request.endpoint == 'code_runner' %}active{% endif %}"
+                                   href="/runner"><i class="bi bi-play-circle"></i> 代码运行器</a></li>
+                            <li><a class="dropdown-item {% if request.endpoint == 'pnl_dashboard' %}active{% endif %}"
+                                   href="/pnl"><i class="bi bi-graph-up-arrow"></i> PNL 分析</a></li>
+                            <li><a class="dropdown-item {% if request.endpoint == 'tasks_page' %}active{% endif %}"
+                                   href="/tasks"><i class="bi bi-clock"></i> 定时任务</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'compare' %}active{% endif %}"
                                    href="/compare"><i class="bi bi-columns-gap"></i> Alpha 对比</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'logs_page' %}active{% endif %}"

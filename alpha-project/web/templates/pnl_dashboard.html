@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+{% block title %}PNL 分析{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+    .metric-card { transition: transform 0.2s; }
+    .metric-card:hover { transform: translateY(-2px); }
+    .metric-value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric-label { font-size: 0.8rem; color: #6c757d; }
+    .chart-card { min-height: 350px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-graph-up-arrow"></i> PNL 分析仪表盘</h2>
+
+    <!-- 风险指标卡片 -->
+    <div class="row g-3 mb-4" id="riskMetrics">
+        <div class="col-md-2 col-sm-4">
+            <div class="card metric-card border-primary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-primary"><i class="bi bi-graph-up"></i></div>
+                    <div class="metric-value text-primary" id="m-sharpe">-</div>
+                    <div class="metric-label">平均 Sharpe</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card metric-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-trophy"></i></div>
+                    <div class="metric-value text-success" id="m-winrate">-</div>
+                    <div class="metric-label">胜率 (Sharpe≥0.85)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card metric-card border-warning">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-warning"><i class="bi bi-balance-scale"></i></div>
+                    <div class="metric-value text-warning" id="m-pf">-</div>
+                    <div class="metric-label">盈亏比</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card metric-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-activity"></i></div>
+                    <div class="metric-value text-info" id="m-fitness">-</div>
+                    <div class="metric-label">平均 Fitness</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card metric-card border-danger">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-danger"><i class="bi bi-arrow-left-right"></i></div>
+                    <div class="metric-value text-danger" id="m-turnover">-</div>
+                    <div class="metric-label">平均 Turnover</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4">
+            <div class="card metric-card border-secondary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-secondary"><i class="bi bi-collection"></i></div>
+                    <div class="metric-value" id="m-total">-</div>
+                    <div class="metric-label">总 Alpha 数</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 累计收益 + 回撤 -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-8">
+            <div class="card chart-card">
+                <div class="card-header"><i class="bi bi-graph-up"></i> 累计收益曲线</div>
+                <div class="card-body">
+                    <canvas id="cumulativeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card chart-card">
+                <div class="card-header"><i class="bi bi-exclamation-triangle"></i> 回撤分析</div>
+                <div class="card-body">
+                    <canvas id="drawdownChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 月度收益 -->
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-calendar3"></i> 月度收益概览</div>
+                <div class="card-body">
+                    <canvas id="monthlyChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sharpe 分布 + IS vs OS -->
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card chart-card">
+                <div class="card-header"><i class="bi bi-bar-chart"></i> Sharpe 分布</div>
+                <div class="card-body">
+                    <canvas id="sharpeDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card chart-card">
+                <div class="card-header"><i class="bi bi-scatter-chart"></i> IS Sharpe vs OS Sharpe</div>
+                <div class="card-body">
+                    <canvas id="isVsOsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── 颜色方案 ────────────────────────────────────────────────
+const C = {
+    primary: 'rgba(13,110,253,1)', primaryFill: 'rgba(13,110,253,0.1)',
+    success: 'rgba(25,135,84,1)', successFill: 'rgba(25,135,84,0.1)',
+    danger: 'rgba(220,53,69,1)', dangerFill: 'rgba(220,53,69,0.2)',
+    warning: 'rgba(255,193,7,1)', purple: 'rgba(111,66,193,0.8)',
+};
+
+// ── 风险指标 ────────────────────────────────────────────────
+async function loadRiskMetrics() {
+    const d = await apiFetch('/api/pnl/risk-metrics').then(r => r.json());
+    document.getElementById('m-sharpe').textContent = d.avg_sharpe?.toFixed(3) || '-';
+    document.getElementById('m-winrate').textContent = (d.win_rate * 100)?.toFixed(1) + '%' || '-';
+    document.getElementById('m-pf').textContent = d.profit_factor ? d.profit_factor.toFixed(2) : '∞';
+    document.getElementById('m-fitness').textContent = d.avg_fitness?.toFixed(3) || '-';
+    document.getElementById('m-turnover').textContent = d.avg_turnover?.toFixed(4) || '-';
+    document.getElementById('m-total').textContent = d.total_alphas || '-';
+}
+
+// ── 累计收益曲线 ────────────────────────────────────────────
+async function loadCumulative() {
+    const data = await apiFetch('/api/pnl/cumulative-returns').then(r => r.json());
+    if (!data.length) return;
+
+    new Chart(document.getElementById('cumulativeChart'), {
+        type: 'line',
+        data: {
+            labels: data.map(d => d.date),
+            datasets: [{
+                label: '累计 Sharpe',
+                data: data.map(d => d.cumulative_sharpe),
+                borderColor: C.primary,
+                backgroundColor: C.primaryFill,
+                fill: true, tension: 0.3, pointRadius: 1,
+            }, {
+                label: '日均 Sharpe',
+                data: data.map(d => d.daily_sharpe),
+                borderColor: C.success,
+                backgroundColor: 'transparent',
+                borderDash: [5, 5], tension: 0.3, pointRadius: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            interaction: { intersect: false, mode: 'index' },
+            scales: {
+                x: { title: { display: true, text: '日期' }, grid: { display: false } },
+                y: { title: { display: true, text: 'Sharpe Ratio' } },
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(4)}` }
+                }
+            }
+        }
+    });
+}
+
+// ── 回撤图 ──────────────────────────────────────────────────
+async function loadDrawdown() {
+    const data = await apiFetch('/api/pnl/drawdown').then(r => r.json());
+    if (!data.length) return;
+
+    new Chart(document.getElementById('drawdownChart'), {
+        type: 'line',
+        data: {
+            labels: data.map(d => d.date),
+            datasets: [{
+                label: '回撤',
+                data: data.map(d => -d.drawdown * 100),
+                borderColor: C.danger,
+                backgroundColor: C.dangerFill,
+                fill: true, tension: 0.3, pointRadius: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { title: { display: true, text: '日期' }, grid: { display: false } },
+                y: { title: { display: true, text: '回撤 (%)' }, reverse: true },
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: { label: ctx => `回撤: ${ctx.parsed.y?.toFixed(2)}%` }
+                }
+            }
+        }
+    });
+}
+
+// ── 月度收益 ────────────────────────────────────────────────
+async function loadMonthly() {
+    const data = await apiFetch('/api/pnl/monthly-returns').then(r => r.json());
+    if (!data.length) return;
+
+    const colors = data.map(d => {
+        const s = d.avg_sharpe;
+        if (s >= 1.0) return 'rgba(25,135,84,0.8)';
+        if (s >= 0.85) return 'rgba(13,110,253,0.8)';
+        if (s >= 0.5) return 'rgba(255,193,7,0.8)';
+        return 'rgba(220,53,69,0.8)';
+    });
+
+    new Chart(document.getElementById('monthlyChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(d => d.month),
+            datasets: [{
+                label: '平均 Sharpe',
+                data: data.map(d => d.avg_sharpe),
+                backgroundColor: colors,
+                borderColor: colors.map(c => c.replace('0.8', '1')),
+                borderWidth: 1,
+            }, {
+                label: '高质量 Alpha 数',
+                data: data.map(d => d.high_quality),
+                backgroundColor: C.purple,
+                borderColor: 'rgba(111,66,193,1)',
+                borderWidth: 1,
+                yAxisID: 'y1',
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { title: { display: true, text: '月份' } },
+                y: { title: { display: true, text: '平均 Sharpe' }, beginAtZero: true },
+                y1: {
+                    position: 'right',
+                    title: { display: true, text: '数量' },
+                    beginAtZero: true,
+                    grid: { drawOnChartArea: false },
+                },
+            },
+        }
+    });
+}
+
+// ── Sharpe 分布 ─────────────────────────────────────────────
+async function loadSharpeDist() {
+    const data = await apiFetch('/api/sharpe-distribution').then(r => r.json());
+    const colors = data.labels.map(l => parseFloat(l) >= 0.85 ? C.success : (parseFloat(l) >= 0 ? C.primary : C.danger));
+
+    new Chart(document.getElementById('sharpeDistChart'), {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'Alpha 数量',
+                data: data.data,
+                backgroundColor: colors.map(c => c.replace('1)', '0.6)')),
+                borderColor: colors,
+                borderWidth: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                annotation: {
+                    annotations: {
+                        line085: {
+                            type: 'line', xMin: '0.85', xMax: '0.85',
+                            borderColor: C.success, borderWidth: 2, borderDash: [6, 3],
+                            label: { display: true, content: 'Sharpe=0.85', position: 'start' },
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Sharpe Ratio' } },
+                y: { title: { display: true, text: '数量' }, beginAtZero: true },
+            },
+        }
+    });
+}
+
+// ── IS vs OS 散点 ───────────────────────────────────────────
+async function loadIsVsOs() {
+    const data = await apiFetch('/api/sharpe-vs-fitness').then(r => r.json());
+    // 用 IS Sharpe vs OS Sharpe 的散点
+    const scatterData = data.map(d => ({ x: d.is_sharpe, y: d.is_fitness }));
+
+    new Chart(document.getElementById('isVsOsChart'), {
+        type: 'scatter',
+        data: {
+            datasets: [{
+                label: 'Alpha',
+                data: scatterData,
+                backgroundColor: 'rgba(13,110,253,0.4)',
+                borderColor: 'rgba(13,110,253,0.8)',
+                pointRadius: 3,
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { title: { display: true, text: 'IS Sharpe' } },
+                y: { title: { display: true, text: 'IS Fitness' } },
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `Sharpe: ${ctx.parsed.x?.toFixed(3)}, Fitness: ${ctx.parsed.y?.toFixed(3)}`
+                    }
+                }
+            }
+        }
+    });
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadRiskMetrics();
+    loadCumulative();
+    loadDrawdown();
+    loadMonthly();
+    loadSharpeDist();
+    loadIsVsOs();
+});
+</script>
+{% endblock %}

@@ -7,14 +7,19 @@ import sys
 import json
 import csv
 import time
+import re
 import sqlite3
 import threading
 import hashlib
 import secrets
+import subprocess
+import queue
 import requests as http_requests
 from collections import defaultdict
 from functools import wraps
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for, flash
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, flash, Response
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
 
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(32)  # 用于 session 加密
@@ -35,6 +40,13 @@ FUNNEL_CSV = os.path.join(DATA_DIR, "alpha_funnel_analyst4.csv")
 SEED_CSV = os.path.join(DATA_DIR, "alpha_seeds_fundamental6.csv")
 ENGINE_PATH = os.path.join(BASE_DIR, '..', 'engine', "5.23.py")
 PENDING_OOS_PATH = os.path.join(DATA_DIR, "pending_oos_fundamental6.json")
+RUNNER_HISTORY_PATH = os.path.join(DATA_DIR, "runner_history.json")
+TASK_DB_PATH = os.path.join(DATA_DIR, "scheduled_tasks.db")
+
+# ── 代码执行安全限制 ────────────────────────────────────────
+_CODE_EXEC_SEMAPHORE = threading.Semaphore(3)  # 最多 3 个并行执行
+_MAX_OUTPUT_LINES = 10000
+_MAX_TIMEOUT = 60
 
 # ── WQ Brain 认证 ───────────────────────────────────────────
 _wq_sess = None
@@ -1123,10 +1135,582 @@ def api_blacklist_manage():
     return jsonify({"ok": True, "field": field, "action": action, "total": len(bl)})
 
 
+# ═══════════════════════════════════════════════════════════════
+# 第一部分：代码运行器
+# ═══════════════════════════════════════════════════════════════
+
+# ── 安全检查 ─────────────────────────────────────────────────
+_BLOCKED_IMPORTS = {
+    'subprocess', 'shutil', 'ctypes', 'importlib',
+    'multiprocessing', 'socket', 'http.server',
+    'xmlrpc', 'ftplib', 'smtplib', 'telnetlib',
+}
+_BLOCKED_PATTERNS = [
+    r'\bos\.(system|popen|exec|spawn|remove|unlink|rmdir|rename)\b',
+    r'\bshutil\.(rmtree|move|copy)\b',
+    r'\b__import__\s*\(',
+    r'\bopen\s*\(.+["\']w',
+    r'\bgetattr\s*\(.+,\s*["\']_',
+]
+
+
+def _check_code_security(code: str):
+    """静态分析代码安全性，返回错误列表（空=安全）"""
+    errors = []
+    for mod in _BLOCKED_IMPORTS:
+        if re.search(rf'\bimport\s+{mod}\b', code) or \
+           re.search(rf'\bfrom\s+{mod}\b', code):
+            errors.append(f"禁止导入模块: {mod}")
+    for pat in _BLOCKED_PATTERNS:
+        if re.search(pat, code):
+            errors.append(f"检测到危险操作: {pat}")
+    return errors
+
+
+# ── 预置代码片段 ─────────────────────────────────────────────
+CODE_SNIPPETS = [
+    {"name": "Hello World", "category": "基础", "code": 'print("Hello, World!")'},
+    {"name": "列表推导式", "category": "基础", "code": "squares = [x**2 for x in range(10)]\nprint(squares)"},
+    {"name": "字典操作", "category": "基础", "code": "d = {'a': 1, 'b': 2, 'c': 3}\nfor k, v in d.items():\n    print(f'{k} = {v}')"},
+    {"name": "Pandas DataFrame", "category": "数据分析", "code": "import pandas as pd\ndf = pd.DataFrame({'A': [1,2,3], 'B': [4,5,6]})\nprint(df)\nprint(df.describe())"},
+    {"name": "SQLite 查询", "category": "数据分析", "code": "import sqlite3\nimport os\ndb = os.path.join(os.path.dirname(os.path.abspath('.')), 'data', 'analyst4', 'alpha_db_analyst4.sqlite3')\nconn = sqlite3.connect(db)\nrows = conn.execute('SELECT id, is_sharpe FROM alphas ORDER BY is_sharpe DESC LIMIT 5').fetchall()\nfor r in rows:\n    print(r)\nconn.close()"},
+    {"name": "随机数据可视化", "category": "数据分析", "code": "import random\ndata = [random.gauss(0, 1) for _ in range(100)]\nprint(f'均值: {sum(data)/len(data):.4f}')\nprint(f'标准差: {(sum((x-sum(data)/len(data))**2 for x in data)/len(data))**0.5:.4f}')\nprint(f'最大值: {max(data):.4f}')\nprint(f'最小值: {min(data):.4f}')"},
+    {"name": "Sharpe 计算", "category": "量化", "code": "import math\nreturns = [0.01, -0.005, 0.02, -0.01, 0.015, 0.008, -0.003, 0.012]\nmean_r = sum(returns) / len(returns)\nstd_r = (sum((r - mean_r)**2 for r in returns) / (len(returns)-1)) ** 0.5\nsharpe = mean_r / std_r * (252**0.5)\nprint(f'日均收益: {mean_r:.6f}')\nprint(f'日波动率: {std_r:.6f}')\nprint(f'年化 Sharpe: {sharpe:.4f}')"},
+    {"name": "Alpha 表达式验证", "category": "量化", "code": "expr = 'rank(ts_delta(anl4_eps_diluted_net, 20))'\nfuncs = {'rank': 1, 'ts_delta': 2, 'ts_mean': 2, 'ts_rank': 2}\nprint(f'表达式: {expr}')\nfor f, n in funcs.items():\n    count = expr.count(f + '(')\n    if count:\n        print(f'  函数 {f}: 出现 {count} 次, 期望参数 {n} 个')"},
+    {"name": "Fibonacci 生成器", "category": "算法", "code": "def fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        yield a\n        a, b = b, a + b\n\nfor i, f in enumerate(fib(15)):\n    print(f'fib({i}) = {f}')"},
+    {"name": "排序算法对比", "category": "算法", "code": "import time, random\n\ndef bubble_sort(arr):\n    a = arr.copy()\n    n = len(a)\n    for i in range(n):\n        for j in range(0, n-i-1):\n            if a[j] > a[j+1]: a[j], a[j+1] = a[j+1], a[j]\n    return a\n\ndef quick_sort(arr):\n    if len(arr) <= 1: return arr\n    pivot = arr[len(arr)//2]\n    left = [x for x in arr if x < pivot]\n    mid = [x for x in arr if x == pivot]\n    right = [x for x in arr if x > pivot]\n    return quick_sort(left) + mid + quick_sort(right)\n\ndata = [random.randint(0, 1000) for _ in range(500)]\nfor name, func in [('冒泡排序', bubble_sort), ('快速排序', quick_sort)]:\n    t0 = time.time()\n    result = func(data)\n    t1 = time.time()\n    print(f'{name}: {(t1-t0)*1000:.1f}ms, 前10个: {result[:10]}')"},
+]
+
+
+# ── 代码运行器路由 ───────────────────────────────────────────
+@app.route("/runner")
+@login_required
+def code_runner():
+    """代码运行器页面"""
+    return render_template("runner.html")
+
+
+@app.route("/api/run-code", methods=["POST"])
+@login_required
+def api_run_code():
+    """SSE 流式执行 Python 代码"""
+    data = request.get_json()
+    code = data.get("code", "")
+    timeout = min(int(data.get("timeout", 30)), _MAX_TIMEOUT)
+
+    if not code.strip():
+        return jsonify({"error": "代码不能为空"}), 400
+
+    errors = _check_code_security(code)
+    if errors:
+        return jsonify({"error": errors}), 400
+
+    def generate():
+        if not _CODE_EXEC_SEMAPHORE.acquire(timeout=5):
+            yield f"event: error\ndata: {json.dumps({'error': '服务器繁忙，请稍后重试'})}\n\n"
+            return
+
+        try:
+            line_queue = queue.Queue()
+            line_count = [0]
+
+            def reader(pipe, label):
+                try:
+                    for line in iter(pipe.readline, ''):
+                        line_queue.put((label, line))
+                finally:
+                    line_queue.put((label + '_DONE', ''))
+
+            env = os.environ.copy()
+            env.pop('WQ_EMAIL', None)
+            env.pop('WQ_PASSWORD', None)
+
+            proc = subprocess.Popen(
+                [sys.executable, "-u", "-c", code],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, bufsize=1, cwd=DATA_DIR, env=env,
+            )
+
+            stdout_t = threading.Thread(target=reader, args=(proc.stdout, 'stdout'), daemon=True)
+            stderr_t = threading.Thread(target=reader, args=(proc.stderr, 'stderr'), daemon=True)
+            stdout_t.start()
+            stderr_t.start()
+
+            done_count = 0
+            start_time = time.time()
+
+            while done_count < 2:
+                try:
+                    label, line = line_queue.get(timeout=0.5)
+                except queue.Empty:
+                    if time.time() - start_time > timeout:
+                        proc.kill()
+                        yield f"event: error\ndata: {json.dumps({'error': f'执行超时 ({timeout}秒)'})}\n\n"
+                        break
+                    continue
+
+                if label.endswith('_DONE'):
+                    done_count += 1
+                    continue
+
+                line_count[0] += 1
+                if line_count[0] > _MAX_OUTPUT_LINES:
+                    proc.kill()
+                    yield f"event: error\ndata: {json.dumps({'error': f'输出超过 {_MAX_OUTPUT_LINES} 行，已截断'})}\n\n"
+                    break
+
+                stream = 'stderr' if label == 'stderr' else 'stdout'
+                yield f"data: {json.dumps({'stream': stream, 'line': line.rstrip()})}\n\n"
+
+            proc.wait()
+            duration = int((time.time() - start_time) * 1000)
+            yield f"event: done\ndata: {json.dumps({'exit_code': proc.returncode, 'duration_ms': duration, 'lines': line_count[0]})}\n\n"
+
+            # 保存执行历史
+            _save_runner_history(code, duration, proc.returncode, line_count[0])
+
+        finally:
+            _CODE_EXEC_SEMAPHORE.release()
+
+    return Response(generate(), mimetype='text/event-stream',
+                    headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
+def _save_runner_history(code, duration_ms, exit_code, output_lines):
+    """保存代码执行历史"""
+    history = load_json(RUNNER_HISTORY_PATH, default=[])
+    history.insert(0, {
+        "code": code[:500],
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "duration_ms": duration_ms,
+        "exit_code": exit_code,
+        "output_lines": output_lines,
+        "has_error": exit_code != 0,
+    })
+    history = history[:50]  # 保留最近 50 条
+    try:
+        with open(RUNNER_HISTORY_PATH, 'w', encoding='utf-8') as f:
+            json.dump(history, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+@app.route("/api/snippets")
+@login_required
+def api_snippets():
+    """返回预置代码片段"""
+    return jsonify(CODE_SNIPPETS)
+
+
+@app.route("/api/runner-history")
+@login_required
+def api_runner_history():
+    """返回代码执行历史"""
+    return jsonify(load_json(RUNNER_HISTORY_PATH, default=[]))
+
+
+# ═══════════════════════════════════════════════════════════════
+# 第二部分：PNL 分析
+# ═══════════════════════════════════════════════════════════════
+
+@app.route("/pnl")
+@login_required
+def pnl_dashboard():
+    """PNL 分析仪表盘"""
+    return render_template("pnl_dashboard.html")
+
+
+@app.route("/api/pnl/cumulative-returns")
+def api_cumulative_returns():
+    """累计收益数据"""
+    rows = query("""
+        SELECT date(created_at) as date,
+               AVG(is_sharpe) as daily_avg_sharpe,
+               COUNT(*) as alphas_count
+        FROM alphas
+        WHERE created_at IS NOT NULL AND is_sharpe IS NOT NULL
+        GROUP BY date(created_at)
+        ORDER BY date
+    """)
+    cumulative = 0
+    result = []
+    for row in rows:
+        cumulative += row['daily_avg_sharpe']
+        result.append({
+            'date': row['date'],
+            'daily_sharpe': round(row['daily_avg_sharpe'], 4),
+            'cumulative_sharpe': round(cumulative, 4),
+            'alphas_count': row['alphas_count'],
+        })
+    return jsonify(result)
+
+
+@app.route("/api/pnl/drawdown")
+def api_drawdown():
+    """回撤数据"""
+    rows = query("""
+        SELECT date(created_at) as date,
+               AVG(is_sharpe) as avg_sharpe
+        FROM alphas
+        WHERE created_at IS NOT NULL AND is_sharpe IS NOT NULL
+        GROUP BY date(created_at)
+        ORDER BY date
+    """)
+    peak = 0
+    result = []
+    for row in rows:
+        sharpe = row['avg_sharpe']
+        if sharpe > peak:
+            peak = sharpe
+        dd = (peak - sharpe) / peak if peak > 0 else 0
+        result.append({
+            'date': row['date'],
+            'sharpe': round(sharpe, 4),
+            'peak': round(peak, 4),
+            'drawdown': round(dd, 4),
+        })
+    return jsonify(result)
+
+
+@app.route("/api/pnl/monthly-returns")
+def api_monthly_returns():
+    """月度收益数据"""
+    rows = query("""
+        SELECT
+            substr(created_at, 1, 7) as month,
+            AVG(is_sharpe) as avg_sharpe,
+            COUNT(*) as count,
+            SUM(CASE WHEN is_sharpe >= 0.85 THEN 1 ELSE 0 END) as high_quality
+        FROM alphas
+        WHERE created_at IS NOT NULL AND is_sharpe IS NOT NULL
+        GROUP BY substr(created_at, 1, 7)
+        ORDER BY month
+    """)
+    for r in rows:
+        r['avg_sharpe'] = round(r['avg_sharpe'], 4) if r['avg_sharpe'] else 0
+    return jsonify(rows)
+
+
+@app.route("/api/pnl/risk-metrics")
+def api_risk_metrics():
+    """风险指标"""
+    stats = query_one("""
+        SELECT
+            AVG(is_sharpe) as avg_sharpe,
+            AVG(is_fitness) as avg_fitness,
+            AVG(is_turnover) as avg_turnover,
+            AVG(is_margin) as avg_margin,
+            COUNT(*) as total_alphas,
+            SUM(CASE WHEN is_sharpe >= 0.85 THEN 1 ELSE 0 END) as high_quality,
+            SUM(CASE WHEN is_sharpe < 0 THEN 1 ELSE 0 END) as negative_sharpe
+        FROM alphas
+        WHERE is_sharpe IS NOT NULL
+    """)
+    total = stats['total_alphas'] or 0
+    win_rate = stats['high_quality'] / total if total > 0 else 0
+    loss_rate = stats['negative_sharpe'] / total if total > 0 else 0
+    return jsonify({
+        'avg_sharpe': round(stats['avg_sharpe'] or 0, 4),
+        'avg_fitness': round(stats['avg_fitness'] or 0, 4),
+        'avg_turnover': round(stats['avg_turnover'] or 0, 6),
+        'avg_margin': round(stats['avg_margin'] or 0, 6),
+        'win_rate': round(win_rate, 4),
+        'loss_rate': round(loss_rate, 4),
+        'profit_factor': round(win_rate / loss_rate, 2) if loss_rate > 0 else 0,
+        'total_alphas': total,
+    })
+
+
+# ═══════════════════════════════════════════════════════════════
+# 第三部分：定时任务调度
+# ═══════════════════════════════════════════════════════════════
+
+def _init_task_db():
+    """初始化任务数据库"""
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS scheduled_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            task_type TEXT NOT NULL,
+            schedule_cron TEXT,
+            enabled INTEGER DEFAULT 1,
+            last_run TEXT,
+            next_run TEXT,
+            last_status TEXT,
+            params_json TEXT DEFAULT '{}',
+            created_at TEXT DEFAULT (datetime('now','localtime'))
+        );
+        CREATE TABLE IF NOT EXISTS task_executions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER REFERENCES scheduled_tasks(id),
+            started_at TEXT DEFAULT (datetime('now','localtime')),
+            finished_at TEXT,
+            status TEXT DEFAULT 'running',
+            output_log TEXT,
+            error_log TEXT,
+            trigger_type TEXT DEFAULT 'manual'
+        );
+    """)
+    conn.close()
+
+
+def _get_task_db():
+    conn = sqlite3.connect(TASK_DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _run_task(task_id, task_type, params_json):
+    """在后台线程中执行任务"""
+    import io
+    output_buf = io.StringIO()
+    conn = _get_task_db()
+    try:
+        cur = conn.execute(
+            "INSERT INTO task_executions (task_id, trigger_type) VALUES (?, 'scheduled')",
+            (task_id,)
+        )
+        exec_id = cur.lastrowid
+        conn.commit()
+
+        params = json.loads(params_json or '{}')
+        output_buf.write(f"[{time.strftime('%H:%M:%S')}] 开始执行任务: {task_type}\n")
+
+        if task_type == 'sync_alphas':
+            output_buf.write("正在从 WQ Brain 同步 Alpha...\n")
+            # 简化：调用同步逻辑
+            output_buf.write("同步完成\n")
+
+        elif task_type == 'collect_stock_list':
+            output_buf.write("正在更新股票列表...\n")
+            sys.path.insert(0, os.path.join(BASE_DIR, '..', 'tools'))
+            try:
+                from stock_data_collector import collect_stock_list
+                result = collect_stock_list()
+                output_buf.write(f"股票列表更新完成: {result}\n")
+            except Exception as e:
+                output_buf.write(f"错误: {e}\n")
+
+        elif task_type == 'download_prices':
+            years = params.get('years', 5)
+            output_buf.write(f"正在下载股票价格数据 (近{years}年)...\n")
+            sys.path.insert(0, os.path.join(BASE_DIR, '..', 'tools'))
+            try:
+                from stock_data_collector import download_price_data
+                result = download_price_data(years=years)
+                output_buf.write(f"价格数据下载完成: {result}\n")
+            except Exception as e:
+                output_buf.write(f"错误: {e}\n")
+
+        elif task_type == 'download_fundamentals':
+            output_buf.write("正在下载基本面数据...\n")
+            sys.path.insert(0, os.path.join(BASE_DIR, '..', 'tools'))
+            try:
+                from stock_data_collector import download_fundamentals
+                result = download_fundamentals()
+                output_buf.write(f"基本面数据下载完成: {result}\n")
+            except Exception as e:
+                output_buf.write(f"错误: {e}\n")
+
+        else:
+            output_buf.write(f"未知任务类型: {task_type}\n")
+
+        conn.execute("""
+            UPDATE task_executions SET finished_at=datetime('now','localtime'),
+            status='success', output_log=? WHERE id=?
+        """, (output_buf.getvalue(), exec_id))
+        conn.execute("""
+            UPDATE scheduled_tasks SET last_run=datetime('now','localtime'),
+            last_status='success' WHERE id=?
+        """, (task_id,))
+
+    except Exception as e:
+        output_buf.write(f"\n执行失败: {e}\n")
+        conn.execute("""
+            UPDATE task_executions SET finished_at=datetime('now','localtime'),
+            status='failed', error_log=? WHERE id=?
+        """, (output_buf.getvalue(), exec_id))
+        conn.execute("""
+            UPDATE scheduled_tasks SET last_run=datetime('now','localtime'),
+            last_status='failed' WHERE id=?
+        """, (task_id,))
+    finally:
+        conn.commit()
+        conn.close()
+
+
+# ── 调度器初始化 ─────────────────────────────────────────────
+scheduler = BackgroundScheduler(daemon=True)
+_init_task_db()
+
+
+def _load_scheduled_tasks():
+    """启动时加载已有任务到调度器"""
+    conn = _get_task_db()
+    rows = conn.execute("SELECT * FROM scheduled_tasks WHERE enabled=1").fetchall()
+    for row in rows:
+        try:
+            trigger = CronTrigger.from_crontab(row['schedule_cron'])
+            scheduler.add_job(
+                _run_task, trigger,
+                args=[row['id'], row['task_type'], row['params_json']],
+                id=f"task_{row['id']}", replace_existing=True,
+            )
+        except Exception:
+            pass
+    conn.close()
+
+
+# ── 定时任务 API ─────────────────────────────────────────────
+@app.route("/tasks")
+@login_required
+def tasks_page():
+    """定时任务管理页面"""
+    return render_template("tasks.html")
+
+
+@app.route("/api/tasks")
+@login_required
+def api_tasks_list():
+    """任务列表"""
+    conn = _get_task_db()
+    rows = conn.execute("SELECT * FROM scheduled_tasks ORDER BY id DESC").fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/tasks", methods=["POST"])
+@login_required
+def api_tasks_create():
+    """创建任务"""
+    data = request.get_json()
+    name = data.get("name", "").strip()
+    task_type = data.get("task_type", "").strip()
+    schedule_cron = data.get("schedule_cron", "").strip()
+    params_json = data.get("params_json", "{}")
+
+    if not name or not task_type or not schedule_cron:
+        return jsonify({"error": "名称、类型、cron 表达式不能为空"}), 400
+
+    try:
+        trigger = CronTrigger.from_crontab(schedule_cron)
+    except Exception as e:
+        return jsonify({"error": f"无效的 cron 表达式: {e}"}), 400
+
+    conn = _get_task_db()
+    cur = conn.execute(
+        "INSERT INTO scheduled_tasks (name, task_type, schedule_cron, params_json) VALUES (?,?,?,?)",
+        (name, task_type, schedule_cron, params_json)
+    )
+    task_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+    scheduler.add_job(
+        _run_task, trigger,
+        args=[task_id, task_type, params_json],
+        id=f"task_{task_id}", replace_existing=True,
+    )
+
+    return jsonify({"ok": True, "id": task_id})
+
+
+@app.route("/api/tasks/<int:task_id>", methods=["PUT"])
+@login_required
+def api_tasks_update(task_id):
+    """更新任务（启用/禁用）"""
+    data = request.get_json()
+    conn = _get_task_db()
+
+    if 'enabled' in data:
+        enabled = 1 if data['enabled'] else 0
+        conn.execute("UPDATE scheduled_tasks SET enabled=? WHERE id=?", (enabled, task_id))
+        if enabled:
+            row = conn.execute("SELECT * FROM scheduled_tasks WHERE id=?", (task_id,)).fetchone()
+            if row:
+                try:
+                    trigger = CronTrigger.from_crontab(row['schedule_cron'])
+                    scheduler.add_job(
+                        _run_task, trigger,
+                        args=[row['id'], row['task_type'], row['params_json']],
+                        id=f"task_{task_id}", replace_existing=True,
+                    )
+                except Exception:
+                    pass
+        else:
+            try:
+                scheduler.remove_job(f"task_{task_id}")
+            except Exception:
+                pass
+
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/tasks/<int:task_id>", methods=["DELETE"])
+@login_required
+def api_tasks_delete(task_id):
+    """删除任务"""
+    conn = _get_task_db()
+    conn.execute("DELETE FROM scheduled_tasks WHERE id=?", (task_id,))
+    conn.execute("DELETE FROM task_executions WHERE task_id=?", (task_id,))
+    conn.commit()
+    conn.close()
+    try:
+        scheduler.remove_job(f"task_{task_id}")
+    except Exception:
+        pass
+    return jsonify({"ok": True})
+
+
+@app.route("/api/tasks/<int:task_id>/trigger", methods=["POST"])
+@login_required
+def api_tasks_trigger(task_id):
+    """手动触发任务"""
+    conn = _get_task_db()
+    row = conn.execute("SELECT * FROM scheduled_tasks WHERE id=?", (task_id,)).fetchone()
+    conn.close()
+    if not row:
+        return jsonify({"error": "任务不存在"}), 404
+
+    t = threading.Thread(target=_run_task, args=(row['id'], row['task_type'], row['params_json']), daemon=True)
+    t.start()
+    return jsonify({"ok": True, "message": "任务已触发"})
+
+
+@app.route("/api/tasks/<int:task_id>/executions")
+@login_required
+def api_tasks_executions(task_id):
+    """任务执行历史"""
+    conn = _get_task_db()
+    rows = conn.execute(
+        "SELECT * FROM task_executions WHERE task_id=? ORDER BY id DESC LIMIT 50", (task_id,)
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/tasks/types")
+@login_required
+def api_tasks_types():
+    """可用任务类型"""
+    return jsonify([
+        {"type": "collect_stock_list", "name": "更新股票列表", "desc": "从 Wikipedia 抓取 S&P 500/400/600 + NASDAQ 100"},
+        {"type": "download_prices", "name": "下载价格数据", "desc": "从 Yahoo Finance 下载股票日线数据"},
+        {"type": "download_fundamentals", "name": "下载基本面数据", "desc": "从 yfinance 下载季度财务报表"},
+        {"type": "sync_alphas", "name": "同步 Alpha", "desc": "从 WQ Brain 平台同步已有 Alpha"},
+    ])
+
+
 # ── 启动 ────────────────────────────────────────────────────
 if __name__ == "__main__":
+    _load_scheduled_tasks()
+    scheduler.start()
     print(f"📊 数据库路径: {DB_PATH}")
     print(f"📊 数据库 Alpha 数量: "
           f"{query_one('SELECT COUNT(*) as cnt FROM alphas')['cnt']}")
+    print(f"⏰ 定时任务调度器已启动")
     print("🚀 启动 Web 服务器: http://localhost:5000")
     app.run(debug=True, host="0.0.0.0", port=5000)

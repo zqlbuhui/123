@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% block title %}定时任务{% endblock %}
+
+{% block head %}
+<style>
+    .task-status-badge { font-size: 0.75rem; }
+    .cron-display { font-family: 'Cascadia Code', monospace; background: #f8f9fa; padding: 2px 8px; border-radius: 4px; }
+    .execution-log {
+        background: #1e1e1e; color: #d4d4d4; font-family: 'Cascadia Code', monospace;
+        font-size: 12px; padding: 10px; max-height: 300px; overflow-y: auto;
+        white-space: pre-wrap; border-radius: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <h2 class="mb-4"><i class="bi bi-clock"></i> 定时任务管理</h2>
+
+    <!-- 统计卡片 -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-primary">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-primary"><i class="bi bi-gear"></i></div>
+                    <div class="stat-value" id="stat-total">-</div>
+                    <div class="stat-label">总任务数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-success">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-success"><i class="bi bi-check-circle"></i></div>
+                    <div class="stat-value" id="stat-active">-</div>
+                    <div class="stat-label">活跃任务</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-warning">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-warning"><i class="bi bi-play-circle"></i></div>
+                    <div class="stat-value" id="stat-executions">-</div>
+                    <div class="stat-label">总执行次数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-info">
+                <div class="card-body text-center">
+                    <div class="stat-icon text-info"><i class="bi bi-clock-history"></i></div>
+                    <div class="stat-value" id="stat-lastrun">-</div>
+                    <div class="stat-label">最近执行</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- 左侧：任务列表 -->
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-list-task"></i> 任务列表</span>
+                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newTaskModal">
+                        <i class="bi bi-plus-lg"></i> 新建任务
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0" id="taskTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>名称</th>
+                                    <th>类型</th>
+                                    <th>Cron 表达式</th>
+                                    <th>状态</th>
+                                    <th>上次运行</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="taskBody">
+                                <tr><td colspan="6" class="text-center text-muted py-3">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：执行历史 -->
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header"><i class="bi bi-clock-history"></i> 执行历史</div>
+                <div class="card-body p-0">
+                    <div id="execHistory" class="p-3">
+                        <p class="text-muted text-center">点击任务的"历史"按钮查看执行记录</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 可用任务类型 -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-info-circle"></i> 可用任务类型</div>
+                <div class="card-body" id="taskTypesInfo">
+                    <div class="text-muted">加载中...</div>
+                </div>
+            </div>
+
+            <!-- Cron 参考 -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="bi bi-book"></i> Cron 表达式参考</div>
+                <div class="card-body small">
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr><td><code>0 2 * * *</code></td><td>每天凌晨 2:00</td></tr>
+                            <tr><td><code>0 */6 * * *</code></td><td>每 6 小时</td></tr>
+                            <tr><td><code>0 9 * * 1-5</code></td><td>工作日 9:00</td></tr>
+                            <tr><td><code>30 16 * * 5</code></td><td>每周五 16:30</td></tr>
+                            <tr><td><code>0 0 1 * *</code></td><td>每月 1 号 0:00</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新建任务模态框 -->
+<div class="modal fade" id="newTaskModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-plus-circle"></i> 新建定时任务</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">任务名称</label>
+                    <input type="text" class="form-control" id="taskName" placeholder="例：每日更新股票列表">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">任务类型</label>
+                    <select class="form-select" id="taskType">
+                        <option value="">请选择...</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Cron 表达式</label>
+                    <input type="text" class="form-control" id="taskCron" placeholder="0 2 * * *">
+                    <div class="form-text">分 时 日 月 周（例: <code>0 2 * * *</code> = 每天凌晨2点）</div>
+                </div>
+                <div class="mb-3" id="taskParamsGroup" style="display:none">
+                    <label class="form-label">参数 (JSON)</label>
+                    <input type="text" class="form-control" id="taskParams" value="{}">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="createTask()">
+                    <i class="bi bi-check-lg"></i> 创建
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── 加载任务列表 ────────────────────────────────────────────
+async function loadTasks() {
+    const tasks = await apiFetch('/api/tasks').then(r => r.json());
+    const tbody = document.getElementById('taskBody');
+
+    // 统计
+    document.getElementById('stat-total').textContent = tasks.length;
+    document.getElementById('stat-active').textContent = tasks.filter(t => t.enabled).length;
+
+    if (!tasks.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">暂无任务，点击"新建任务"创建</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = tasks.map(t => `
+        <tr>
+            <td><strong>${t.name}</strong></td>
+            <td><span class="badge bg-info text-dark">${t.task_type}</span></td>
+            <td><code class="cron-display">${t.schedule_cron || '-'}</code></td>
+            <td>
+                <span class="badge ${t.enabled ? 'bg-success' : 'bg-secondary'} task-status-badge">
+                    ${t.enabled ? '启用' : '禁用'}
+                </span>
+                ${t.last_status ? `<span class="badge ${t.last_status === 'success' ? 'bg-success' : 'bg-danger'} task-status-badge ms-1">${t.last_status}</span>` : ''}
+            </td>
+            <td><small>${t.last_run || '从未运行'}</small></td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-success" onclick="triggerTask(${t.id})" title="手动触发">
+                        <i class="bi bi-play-fill"></i>
+                    </button>
+                    <button class="btn btn-outline-${t.enabled ? 'warning' : 'success'}"
+                            onclick="toggleTask(${t.id}, ${t.enabled ? 0 : 1})" title="${t.enabled ? '禁用' : '启用'}">
+                        <i class="bi bi-${t.enabled ? 'pause' : 'play'}"></i>
+                    </button>
+                    <button class="btn btn-outline-info" onclick="loadExecutions(${t.id})" title="执行历史">
+                        <i class="bi bi-clock-history"></i>
+                    </button>
+                    <button class="btn btn-outline-danger" onclick="deleteTask(${t.id})" title="删除">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+
+    // 加载总执行次数
+    let totalExec = 0;
+    let lastRun = '无';
+    for (const t of tasks) {
+        if (t.last_run) {
+            totalExec++;
+            if (!lastRun || t.last_run > lastRun) lastRun = t.last_run;
+        }
+    }
+    document.getElementById('stat-executions').textContent = totalExec;
+    document.getElementById('stat-lastrun').textContent = lastRun !== '无' ? lastRun.split(' ')[1] || lastRun : '-';
+}
+
+// ── 加载任务类型 ────────────────────────────────────────────
+async function loadTaskTypes() {
+    const types = await apiFetch('/api/tasks/types').then(r => r.json());
+    const select = document.getElementById('taskType');
+    const info = document.getElementById('taskTypesInfo');
+
+    select.innerHTML = '<option value="">请选择...</option>' +
+        types.map(t => `<option value="${t.type}">${t.name}</option>`).join('');
+
+    info.innerHTML = types.map(t => `
+        <div class="mb-2">
+            <strong>${t.name}</strong>
+            <br><small class="text-muted">${t.desc}</small>
+        </div>
+    `).join('');
+
+    // 显示参数输入框
+    select.addEventListener('change', () => {
+        const pg = document.getElementById('taskParamsGroup');
+        pg.style.display = select.value === 'download_prices' ? 'block' : 'none';
+    });
+}
+
+// ── 创建任务 ────────────────────────────────────────────────
+async function createTask() {
+    const name = document.getElementById('taskName').value.trim();
+    const task_type = document.getElementById('taskType').value;
+    const schedule_cron = document.getElementById('taskCron').value.trim();
+    const params_json = document.getElementById('taskParams').value.trim();
+
+    if (!name || !task_type || !schedule_cron) {
+        showToast('请填写所有必填项', 'warning'); return;
+    }
+
+    const resp = await apiFetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, task_type, schedule_cron, params_json }),
+    });
+    const data = await resp.json();
+
+    if (data.ok) {
+        showToast('任务创建成功', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('newTaskModal')).hide();
+        document.getElementById('taskName').value = '';
+        document.getElementById('taskCron').value = '';
+        loadTasks();
+    } else {
+        showToast(data.error || '创建失败', 'danger');
+    }
+}
+
+// ── 手动触发 ────────────────────────────────────────────────
+async function triggerTask(id) {
+    const resp = await apiFetch(`/api/tasks/${id}/trigger`, { method: 'POST' });
+    const data = await resp.json();
+    if (data.ok) {
+        showToast('任务已触发', 'success');
+        setTimeout(loadTasks, 2000);
+    } else {
+        showToast(data.error || '触发失败', 'danger');
+    }
+}
+
+// ── 启用/禁用 ───────────────────────────────────────────────
+async function toggleTask(id, enabled) {
+    await apiFetch(`/api/tasks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !!enabled }),
+    });
+    showToast(enabled ? '已启用' : '已禁用', 'success');
+    loadTasks();
+}
+
+// ── 删除任务 ────────────────────────────────────────────────
+async function deleteTask(id) {
+    if (!confirm('确定删除此任务？')) return;
+    await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' });
+    showToast('已删除', 'success');
+    loadTasks();
+}
+
+// ── 执行历史 ────────────────────────────────────────────────
+async function loadExecutions(taskId) {
+    const execs = await apiFetch(`/api/tasks/${taskId}/executions`).then(r => r.json());
+    const container = document.getElementById('execHistory');
+
+    if (!execs.length) {
+        container.innerHTML = '<p class="text-muted text-center">暂无执行记录</p>';
+        return;
+    }
+
+    container.innerHTML = execs.map(e => `
+        <div class="card mb-2">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge ${e.status === 'success' ? 'bg-success' : (e.status === 'failed' ? 'bg-danger' : 'bg-warning')}">
+                        ${e.status || '未知'}
+                    </span>
+                    <small class="text-muted">${e.started_at || '-'}</small>
+                </div>
+                ${e.output_log ? `<div class="execution-log">${e.output_log}</div>` : ''}
+                ${e.error_log ? `<div class="execution-log" style="color:#f48771">${e.error_log}</div>` : ''}
+                ${e.finished_at ? `<small class="text-muted">完成于: ${e.finished_at}</small>` : ''}
+            </div>
+        </div>
+    `).join('');
+}
+
+// ── 初始化 ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    loadTasks();
+    loadTaskTypes();
+});
+</script>
+{% endblock %}

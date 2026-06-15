@@ -281,3 +281,74 @@ document.addEventListener('DOMContentLoaded', function() {
     const icon = document.getElementById('themeIcon');
     if (icon) icon.className = document.body.classList.contains('dark-theme') ? 'bi bi-sun' : 'bi bi-moon';
 });
+
+// ═══════════════════════════════════════════════════════════
+// 金融图表工具函数
+// ═══════════════════════════════════════════════════════════
+
+const FINANCIAL_COLORS = {
+    profit: 'rgba(25, 135, 84, 0.8)',
+    loss: 'rgba(220, 53, 69, 0.8)',
+    neutral: 'rgba(255, 193, 7, 0.8)',
+    primary: 'rgba(13, 110, 253, 0.8)',
+    secondary: 'rgba(108, 117, 125, 0.8)',
+};
+
+/**
+ * 根据 Sharpe 值返回对应颜色
+ */
+function sharpeColor(value, alpha = 0.8) {
+    if (value >= 1.0) return `rgba(25, 135, 84, ${alpha})`;
+    if (value >= 0.85) return `rgba(13, 110, 253, ${alpha})`;
+    if (value >= 0.5) return `rgba(255, 193, 7, ${alpha})`;
+    if (value >= 0) return `rgba(108, 117, 125, ${alpha})`;
+    return `rgba(220, 53, 69, ${alpha})`;
+}
+
+/**
+ * 创建带标注线的柱状图
+ */
+function createBarChartWithThreshold(canvasId, labels, data, threshold, options = {}) {
+    const ctx = document.getElementById(canvasId);
+    if (!ctx) return null;
+
+    const colors = data.map(v => sharpeColor(v));
+    return new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: options.label || 'Sharpe',
+                data: data,
+                backgroundColor: colors.map(c => c.replace(')', ', 0.6)').replace('rgba', 'rgba')),
+                borderColor: colors,
+                borderWidth: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                annotation: threshold ? {
+                    annotations: {
+                        thresholdLine: {
+                            type: 'line',
+                            yMin: threshold, yMax: threshold,
+                            borderColor: 'rgba(25, 135, 84, 0.8)',
+                            borderWidth: 2, borderDash: [6, 3],
+                            label: {
+                                display: true,
+                                content: `阈值: ${threshold}`,
+                                position: 'end',
+                            }
+                        }
+                    }
+                } : {},
+            },
+            scales: {
+                x: { title: { display: true, text: options.xLabel || '' } },
+                y: { title: { display: true, text: options.yLabel || '' }, beginAtZero: true },
+            }
+        }
+    });
+}
