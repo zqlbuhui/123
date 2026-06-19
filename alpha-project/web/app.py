@@ -471,6 +471,40 @@ def alphas_list():
                            neuts=neuts, ds_types=ds_types)
 
 
+@app.route("/api/alphas")
+@login_required
+def api_alphas_list():
+    """API: Alpha 列表（JSON）"""
+    sort = request.args.get("sort", "is_sharpe")
+    order = request.args.get("order", "desc")
+    limit = request.args.get("limit", 50, type=int)
+    stage = request.args.get("stage", "")
+
+    # 白名单防注入
+    allowed_sort = {"is_sharpe", "is_fitness", "is_turnover", "is_margin",
+                    "os_sharpe", "os_fitness", "created_at", "id"}
+    if sort not in allowed_sort:
+        sort = "is_sharpe"
+    if order not in ("asc", "desc"):
+        order = "desc"
+    limit = min(limit, 200)
+
+    where, params = ["1=1"], []
+    if stage:
+        where.append("stage = ?")
+        params.append(stage)
+    where_sql = " AND ".join(where)
+
+    rows = query(
+        f"SELECT id, expression, stage, is_sharpe, is_fitness, is_turnover, "
+        f"universe, neutralization, dataset_type, created_at "
+        f"FROM alphas WHERE {where_sql} "
+        f"ORDER BY {sort} {order} LIMIT ?",
+        params + [limit]
+    )
+    return jsonify(rows)
+
+
 @app.route("/alpha/<int:alpha_id>")
 @login_required
 def alpha_detail(alpha_id):
