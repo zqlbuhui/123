@@ -61,21 +61,13 @@
                         <ul class="dropdown-menu dropdown-menu-dark">
                             <li><a class="dropdown-item {% if request.endpoint == 'modes' %}active{% endif %}"
                                    href="/modes"><i class="bi bi-diagram-3"></i> 策略引擎</a></li>
-                            <li><a class="dropdown-item {% if request.endpoint == 'validator' %}active{% endif %}"
-                                   href="/validator"><i class="bi bi-check-circle"></i> 表达式测试台</a></li>
-                            <li><a class="dropdown-item {% if request.endpoint == 'code_runner' %}active{% endif %}"
-                                   href="/runner"><i class="bi bi-play-circle"></i> 代码运行器</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'pnl_dashboard' %}active{% endif %}"
                                    href="/pnl"><i class="bi bi-graph-up-arrow"></i> PNL 分析</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'tasks_page' %}active{% endif %}"
                                    href="/tasks"><i class="bi bi-clock"></i> 定时任务</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item {% if request.endpoint == 'evolution_tree' %}active{% endif %}"
-                                   href="/evolution-tree"><i class="bi bi-diagram-3"></i> 进化树</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'market_dashboard' %}active{% endif %}"
                                    href="/market"><i class="bi bi-cloud-sun"></i> 市场状态</a></li>
-                            <li><a class="dropdown-item {% if request.endpoint == 'researcher_page' %}active{% endif %}"
-                                   href="/researcher"><i class="bi bi-robot"></i> LLM 研究员</a></li>
                             <li><a class="dropdown-item {% if request.endpoint == 'techniques_page' %}active{% endif %}"
                                    href="/techniques"><i class="bi bi-cpu"></i> 高级技术</a></li>
                             <li><hr class="dropdown-divider"></li>

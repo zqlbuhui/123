@@ -10,52 +10,128 @@
     <!-- 筛选栏 -->
     <div class="card mb-4">
         <div class="card-body">
-            <form method="GET" action="/alphas" class="row g-2 align-items-end">
-                <div class="col-md-2">
-                    <label class="form-label">阶段</label>
-                    <select name="stage" class="form-select form-select-sm">
-                        <option value="">全部</option>
-                        {% for s in stages %}
-                        <option value="{{ s.stage }}" {% if stage == s.stage %}selected{% endif %}>{{ s.stage }}</option>
-                        {% endfor %}
-                    </select>
+            <form method="GET" action="/alphas" id="filterForm">
+                <!-- 第一行：数值筛选 -->
+                <div class="row g-2 mb-2">
+                    <div class="col-md-2">
+                        <label class="form-label">Sharpe</label>
+                        <div class="input-group input-group-sm">
+                            <select name="sharpe_op" class="form-select" style="max-width: 60px;">
+                                <option value=">=" {% if sharpe_op == '>=' %}selected{% endif %}>>=</option>
+                                <option value=">" {% if sharpe_op == '>' %}selected{% endif %}>></option>
+                                <option value="<=" {% if sharpe_op == '<=' %}selected{% endif %}><=</option>
+                                <option value="<" {% if sharpe_op == '<' %}selected{% endif %}><</option>
+                                <option value="=" {% if sharpe_op == '=' %}selected{% endif %}>=</option>
+                            </select>
+                            <input type="number" name="sharpe_val" class="form-control" step="0.1" placeholder="如 1.2" value="{{ sharpe_val }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Fitness</label>
+                        <div class="input-group input-group-sm">
+                            <select name="fitness_op" class="form-select" style="max-width: 60px;">
+                                <option value=">=" {% if fitness_op == '>=' %}selected{% endif %}>>=</option>
+                                <option value=">" {% if fitness_op == '>' %}selected{% endif %}>></option>
+                                <option value="<=" {% if fitness_op == '<=' %}selected{% endif %}><=</option>
+                                <option value="<" {% if fitness_op == '<' %}selected{% endif %}><</option>
+                                <option value="=" {% if fitness_op == '=' %}selected{% endif %}>=</option>
+                            </select>
+                            <input type="number" name="fitness_val" class="form-control" step="0.1" placeholder="如 1.0" value="{{ fitness_val }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Turnover</label>
+                        <div class="input-group input-group-sm">
+                            <select name="turnover_op" class="form-select" style="max-width: 60px;">
+                                <option value="<=" {% if turnover_op == '<=' %}selected{% endif %}><=</option>
+                                <option value="<" {% if turnover_op == '<' %}selected{% endif %}><</option>
+                                <option value=">=" {% if turnover_op == '>=' %}selected{% endif %}>>=</option>
+                                <option value=">" {% if turnover_op == '>' %}selected{% endif %}>></option>
+                                <option value="=" {% if turnover_op == '=' %}selected{% endif %}>=</option>
+                            </select>
+                            <input type="number" name="turnover_val" class="form-control" step="0.01" placeholder="如 0.5" value="{{ turnover_val }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">OS Sharpe</label>
+                        <div class="input-group input-group-sm">
+                            <select name="os_sharpe_op" class="form-select" style="max-width: 60px;">
+                                <option value=">=" {% if os_sharpe_op == '>=' %}selected{% endif %}>>=</option>
+                                <option value=">" {% if os_sharpe_op == '>' %}selected{% endif %}>></option>
+                                <option value="<=" {% if os_sharpe_op == '<=' %}selected{% endif %}><=</option>
+                                <option value="<" {% if os_sharpe_op == '<' %}selected{% endif %}><</option>
+                                <option value="=" {% if os_sharpe_op == '=' %}selected{% endif %}>=</option>
+                            </select>
+                            <input type="number" name="os_sharpe_val" class="form-control" step="0.1" placeholder="如 0.8" value="{{ os_sharpe_val }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">OS Fitness</label>
+                        <div class="input-group input-group-sm">
+                            <select name="os_fitness_op" class="form-select" style="max-width: 60px;">
+                                <option value=">=" {% if os_fitness_op == '>=' %}selected{% endif %}>>=</option>
+                                <option value=">" {% if os_fitness_op == '>' %}selected{% endif %}>></option>
+                                <option value="<=" {% if os_fitness_op == '<=' %}selected{% endif %}><=</option>
+                                <option value="<" {% if os_fitness_op == '<' %}selected{% endif %}><</option>
+                                <option value="=" {% if os_fitness_op == '=' %}selected{% endif %}>=</option>
+                            </select>
+                            <input type="number" name="os_fitness_val" class="form-control" step="0.1" placeholder="如 0.5" value="{{ os_fitness_val }}">
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-funnel"></i> 筛选
+                        </button>
+                    </div>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label">Universe</label>
-                    <select name="universe" class="form-select form-select-sm">
-                        <option value="">全部</option>
-                        {% for u in universes %}
-                        <option value="{{ u.universe }}" {% if universe == u.universe %}selected{% endif %}>{{ u.universe }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">中性化</label>
-                    <select name="neutralization" class="form-select form-select-sm">
-                        <option value="">全部</option>
-                        {% for n in neuts %}
-                        <option value="{{ n.neutralization }}" {% if neutralization == n.neutralization %}selected{% endif %}>{{ n.neutralization }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label">数据集</label>
-                    <select name="dataset_type" class="form-select form-select-sm">
-                        <option value="">全部</option>
-                        {% for d in ds_types %}
-                        <option value="{{ d.dataset_type }}" {% if dataset_type == d.dataset_type %}selected{% endif %}>{{ d.dataset_type }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">搜索表达式</label>
-                    <input type="text" name="search" class="form-control form-control-sm"
-                           placeholder="输入关键词..." value="{{ search }}">
-                </div>
-                <div class="col-md-1">
-                    <button type="submit" class="btn btn-primary btn-sm w-100">
-                        <i class="bi bi-search"></i> 筛选
-                    </button>
+                <!-- 第二行：分类筛选 -->
+                <div class="row g-2">
+                    <div class="col-md-2">
+                        <label class="form-label">阶段</label>
+                        <select name="stage" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            {% for s in stages %}
+                            <option value="{{ s.stage }}" {% if stage == s.stage %}selected{% endif %}>{{ s.stage }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Universe</label>
+                        <select name="universe" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            {% for u in universes %}
+                            <option value="{{ u.universe }}" {% if universe == u.universe %}selected{% endif %}>{{ u.universe }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">中性化</label>
+                        <select name="neutralization" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            {% for n in neuts %}
+                            <option value="{{ n.neutralization }}" {% if neutralization == n.neutralization %}selected{% endif %}>{{ n.neutralization }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">数据集</label>
+                        <select name="dataset_type" class="form-select form-select-sm">
+                            <option value="">全部</option>
+                            {% for d in ds_types %}
+                            <option value="{{ d.dataset_type }}" {% if dataset_type == d.dataset_type %}selected{% endif %}>{{ d.dataset_type }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">搜索表达式</label>
+                        <input type="text" name="search" class="form-control form-control-sm"
+                               placeholder="输入关键词..." value="{{ search }}">
+                    </div>
+                    <div class="col-md-1 d-flex align-items-end">
+                        <a href="/alphas" class="btn btn-outline-secondary btn-sm w-100">
+                            <i class="bi bi-x-circle"></i> 重置
+                        </a>
+                    </div>
                 </div>
                 <!-- 保持排序状态 -->
                 <input type="hidden" name="sort" value="{{ sort }}">
