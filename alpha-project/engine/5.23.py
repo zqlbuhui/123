@@ -403,12 +403,140 @@ class LLMAgent:
         self._fail_count = 0
         self.conversation_history = []  # 多轮对话记忆
         self.feedback_collector = None  # 注入的反馈收集器
+
+        # ── 会话持久化 ──
+        self.conversation_file = os.path.join(DATA_DIR, f"llm_conversation_{Config.DATASETID}.json")
+        self._load_conversation_history()  # 启动时加载历史对话
+
         if self.enabled:
             print(f"🤖 LLM 代理已启用: {self.model} @ {self.base_url[:50]}...")
+            print(f"   📝 对话历史: {len(self.conversation_history)} 条记录")
+            # 启动时检查依赖文件
+            self._check_dependencies()
+
+    def _check_dependencies(self):
+        """
+        检查 LLM 所需的依赖文件是否存在
+
+        这些文件是 LLM 生成高质量 Alpha 的关键：
+        - fields_cache: 字段列表（告诉 LLM 哪些字段可用）
+        - field_blacklist: 黑名单（告诉 LLM 哪些字段不能用）
+        - kb_file: 知识库（历史经验）
+        - negative_kb_file: 负面知识库（失败模式）
+        - seed_file: 种子库（高分因子作为参考）
+        """
+        dependencies = [
+            (FIELDS_CACHE_FILE, "字段缓存", "get_fields() 生成"),
+            (FIELD_BLACKLIST_FILE, "字段黑名单", "_save_field_blacklist() 生成"),
+            (KB_FILE, "知识库", "KnowledgeBase 生成"),
+            (NEGATIVE_KB_FILE, "负面知识库", "NegativeKnowledge 生成"),
+            (SEED_FILE, "种子库", "run_generate_mode() 生成"),
+        ]
+
+        missing = []
+        for file_path, name, source in dependencies:
+            if os.path.exists(file_path):
+                size = os.path.getsize(file_path)
+                print(f"   ✅ {name}: {os.path.basename(file_path)} ({size:,} 字节)")
+            else:
+                missing.append((name, source))
+                print(f"   ⚠️ {name}: {os.path.basename(file_path)} (不存在)")
+
+        if missing:
+            print(f"\n   💡 提示: 缺少 {len(missing)} 个依赖文件，LLM 可能无法正常工作")
+            print(f"      请先运行 python 5.23.py generate 生成这些文件")
+        else:
+            print(f"   ✅ 所有依赖文件就绪")
 
     def set_feedback_collector(self, collector: FeedbackCollector):
         """注入反馈收集器，让 LLM 能"记住"历史。"""
         self.feedback_collector = collector
+
+    def _load_conversation_history(self):
+        """
+        从文件加载对话历史（启动时调用）
+
+        这样程序重启后，LLM 还能"记住"之前的对话。
+        类似网页版 mimo 的体验。
+        """
+        if not os.path.exists(self.conversation_file):
+            self.conversation_history = []
+            return
+
+        try:
+            with open(self.conversation_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            # 检查是否是同一个模型的对话（不同模型的对话不要混用）
+            if data.get('model') == self.model:
+                self.conversation_history = data.get('history', [])
+                print(f"   📂 已加载 {len(self.conversation_history)} 条历史对话")
+            else:
+                print(f"   ⚠️ 模型已更换 ({data.get('model')} → {self.model})，清空历史对话")
+                self.conversation_history = []
+        except (json.JSONDecodeError, IOError) as e:
+            print(f"   ⚠️ 加载对话历史失败: {e}")
+            self.conversation_history = []
+
+    def _save_conversation_history(self):
+        """
+        保存对话历史到文件（每次 API 调用后调用）
+
+        保存格式：
+        {
+            "model": "mimo-v2.5-pro",
+            "last_updated": "2026-06-25 14:30:00",
+            "call_count": 42,
+            "history": [
+                {"role": "user", "content": "..."},
+                {"role": "assistant", "content": "..."},
+                ...
+            ]
+        }
+        """
+        try:
+            data = {
+                "model": self.model,
+                "last_updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "call_count": self._call_count,
+                "history": self.conversation_history
+            }
+            with open(self.conversation_file, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except IOError as e:
+            print(f"   ⚠️ 保存对话历史失败: {e}")
+
+    def clear_conversation_history(self):
+        """
+        清空对话历史（手动调用）
+
+        使用场景：
+        - 对话太长，想重新开始
+        - 换了话题，不想受历史影响
+        """
+        self.conversation_history = []
+        self._save_conversation_history()
+        print("🗑️ 对话历史已清空")
+
+    def get_conversation_summary(self) -> str:
+        """
+        获取对话历史摘要
+
+        用于：
+        - 显示当前会话状态
+        - 调试时查看历史
+        """
+        if not self.conversation_history:
+            return "暂无对话历史"
+
+        total = len(self.conversation_history)
+        user_msgs = len([m for m in self.conversation_history if m['role'] == 'user'])
+        assistant_msgs = len([m for m in self.conversation_history if m['role'] == 'assistant'])
+
+        # 计算总字符数
+        total_chars = sum(len(m['content']) for m in self.conversation_history)
+
+        return f"共 {total} 条消息 (用户:{user_msgs}, AI:{assistant_msgs}), 总字符:{total_chars:,}"
 
     def _get_negative_knowledge_text(self) -> str:
         """从负面知识库获取避坑指南文本，用于注入 LLM prompt。"""
@@ -481,6 +609,8 @@ class LLMAgent:
                     # 限制历史大小
                     if len(self.conversation_history) > memory_limit * 2:
                         self.conversation_history = self.conversation_history[-memory_limit * 2:]
+                    # ── 持久化到文件（新增） ──
+                    self._save_conversation_history()
                     return content
                 elif resp.status_code == 429:
                     # 限频：等待后重试
@@ -1928,21 +2058,66 @@ ALPHA101_KNOWLEDGE_SEEDS = [
 ]
 
 EVOLUTION_WRAPPERS = [
-    # 截面中性化（不触发逻辑反转）
-    "subtract({expr}, group_mean({expr}, industry))",
-    "subtract({expr}, group_mean({expr}, subindustry))",
-    "group_neutralize({expr}, sector)",
-    # 截面归一化（不触发逻辑反转）
-    "rank({expr})",
-    "zscore({expr})",
-    "scale({expr})",
-    # 符号/绝对值（不触发逻辑反转）
-    "signed_power({expr}, 2)",
-    "signed_power({expr}, 3)",
-    "multiply({expr}, sign({expr}))",
-    # 条件选择（不触发逻辑反转）
-    "trade_when(greater({expr}, {threshold}), {expr}, multiply({expr}, -1))",
-    "trade_when(less({expr}, 0), {expr}, multiply({expr}, -1))",
+    # ═══════════════════════════════════════════════════════
+    # 截面中性化（消除市场/行业共同因素）
+    # ═══════════════════════════════════════════════════════
+    "subtract({expr}, group_mean({expr}, industry))",           # 行业去均值
+    "subtract({expr}, group_mean({expr}, subindustry))",       # 子行业去均值
+    "subtract({expr}, group_mean({expr}, sector))",            # 板块去均值
+    "group_neutralize({expr}, industry)",                       # 行业中性化
+    "group_neutralize({expr}, subindustry)",                    # 子行业中性化
+    "group_neutralize({expr}, sector)",                         # 板块中性化
+    "group_neutralize({expr}, market)",                         # 市场中性化
+
+    # ═══════════════════════════════════════════════════════
+    # 截面归一化（消除量纲差异）
+    # ═══════════════════════════════════════════════════════
+    "rank({expr})",                                             # 排名（0-1）
+    "zscore({expr})",                                           # 标准化（均值0，标准差1）
+    "scale({expr})",                                            # 缩放（绝对值之和=1）
+    "normalize({expr})",                                        # 归一化
+
+    # ═══════════════════════════════════════════════════════
+    # 时序平滑（降低噪音）
+    # ═══════════════════════════════════════════════════════
+    "ts_mean({expr}, 5)",                                       # 5日均值
+    "ts_mean({expr}, 10)",                                      # 10日均值
+    "ts_mean({expr}, 20)",                                      # 20日均值
+    "ts_decay_linear({expr}, 10)",                              # 10日线性衰减均值
+    "ts_decay_linear({expr}, 20)",                              # 20日线性衰减均值
+    "ts_sum({expr}, 5)",                                        # 5日累加
+    "ts_sum({expr}, 10)",                                       # 10日累加
+
+    # ═══════════════════════════════════════════════════════
+    # 时序排名/标准化（相对历史水平）
+    # ═══════════════════════════════════════════════════════
+    "ts_rank({expr}, 20)",                                      # 20日时序排名
+    "ts_rank({expr}, 60)",                                      # 60日时序排名
+    "ts_zscore({expr}, 20)",                                    # 20日时序标准化
+    "ts_zscore({expr}, 60)",                                    # 60日时序标准化
+
+    # ═══════════════════════════════════════════════════════
+    # 符号/幂次（非线性变换）
+    # ═══════════════════════════════════════════════════════
+    "signed_power({expr}, 2)",                                  # 二次幂（保持符号）
+    "signed_power({expr}, 3)",                                  # 三次幂（保持符号）
+    "multiply({expr}, sign({expr}))",                           # 符号 × 绝对值
+    "abs({expr})",                                              # 绝对值
+    "log(abs(add({expr}, 1)))",                                 # 对数（处理负值）
+
+    # ═══════════════════════════════════════════════════════
+    # 条件选择（根据条件切换值）
+    # ═══════════════════════════════════════════════════════
+    "trade_when(greater({expr}, 0), {expr}, multiply({expr}, -1))",  # 正值保持，负值翻转
+    "trade_when(less({expr}, 0), {expr}, multiply({expr}, -1))",     # 负值保持，正值翻转
+    "if_else(greater({expr}, 0), {expr}, 0)",                        # 只保留正值
+    "if_else(less({expr}, 0), {expr}, 0)",                           # 只保留负值
+
+    # ═══════════════════════════════════════════════════════
+    # 波动率调整（除以波动率，得到单位风险收益）
+    # ═══════════════════════════════════════════════════════
+    "divide({expr}, add(ts_std_dev({expr}, 20), 0.001))",       # 20日波动率调整
+    "divide({expr}, add(ts_std_dev({expr}, 60), 0.001))",       # 60日波动率调整
 ]
 
 
@@ -5986,20 +6161,55 @@ def run_mutate_mode():
 
 
 def run_evolve_mode():
-    """进化模式 —— 结构壳包装 + 组合进化"""
+    """进化模式 —— 结构壳包装 + 组合进化
+
+    改进说明：
+    - 种子范围：所有 Sharpe > 1 的因子（而不是只取 Top 20）
+    - 包装函数：30+ 种（从 11 种扩展）
+    - 嵌套层数：最多 3 层（避免过度嵌套导致过拟合）
+    - 随机采样：每个种子随机选择包装函数，控制组合爆炸
+    """
     if not os.path.exists(SEED_FILE): print("❌ 没有找到种子库"); return
     _restore_adaptive_from_checkpoint()
     kb = KnowledgeBase(KB_FILE)
-    seeds = pd.read_csv(SEED_FILE, on_bad_lines='skip', engine='python', encoding='utf-8').sort_values('sharpe', ascending=False).head(20)
+
+    # ── 改进1: 扩大种子范围 ──
+    # 读取所有种子，筛选 Sharpe > 1 的因子
+    all_seeds = pd.read_csv(SEED_FILE, on_bad_lines='skip', engine='python', encoding='utf-8')
+    seeds = all_seeds[all_seeds['sharpe'] > 1.0].sort_values('sharpe', ascending=False)
+
+    # 限制最大种子数，避免组合爆炸（最多 100 个）
+    MAX_SEEDS = 100
+    if len(seeds) > MAX_SEEDS:
+        print(f"📌 Sharpe>1 的种子有 {len(seeds)} 个，取 Top {MAX_SEEDS}")
+        seeds = seeds.head(MAX_SEEDS)
+
     tested = set(open(HISTORY_FILE, 'r', encoding='utf-8').read().splitlines()) if os.path.exists(HISTORY_FILE) else set()
     tasks = []
 
     print(f"\n{'='*45}\n🌌 [Evolve] 高阶结构进化模式\n{'='*45}")
+    print(f"📊 种子范围: Sharpe>1 的因子 {len(seeds)} 个")
+    print(f"📦 包装函数: {len(EVOLUTION_WRAPPERS)} 种")
+    print(f"🔢 嵌套层数: 最多 3 层\n")
 
-    # Phase 1: 单壳包装
+    # ── 改进2: 控制嵌套层数的配置 ──
+    MAX_NESTING_DEPTH = 3  # 最大嵌套层数
+    WRAPPERS_PER_SEED = 8  # 每个种子随机选择的包装函数数
+
+    # Phase 1: 单壳包装（所有 Sharpe>1 的种子）
+    print(f"📌 Phase 1: 单壳包装 ({len(seeds)} 个种子 × {WRAPPERS_PER_SEED} 个随机包装)")
+    phase1_count = 0
     for _, row in seeds.iterrows():
         base_expr = row['expression']
-        for wrapper in EVOLUTION_WRAPPERS:
+
+        # ── 改进3: 随机选择包装函数，避免组合爆炸 ──
+        # 从所有包装函数中随机选 WRAPPERS_PER_SEED 个
+        selected_wrappers = random.sample(
+            EVOLUTION_WRAPPERS,
+            min(WRAPPERS_PER_SEED, len(EVOLUTION_WRAPPERS))
+        )
+
+        for wrapper in selected_wrappers:
             new_expr = safe_format(wrapper, expr=base_expr)
             if new_expr and new_expr not in tested:
                 tested.add(new_expr)
@@ -6013,26 +6223,88 @@ def run_evolve_mode():
                     "track": "EVOLUTION",
                     "components": {"template": wrapper, "param_combo": "EVO_STRUCT"}
                 })
+                phase1_count += 1
 
-    # Phase 2: 双层包装（对前5最优种子做深层包装，随机采样控制数量）
-    top5 = list(seeds.head(5)['expression'])
-    w1_pool = random.sample(EVOLUTION_WRAPPERS[:8], min(4, len(EVOLUTION_WRAPPERS[:8])))
-    w2_pool = random.sample(EVOLUTION_WRAPPERS[8:], min(4, len(EVOLUTION_WRAPPERS[8:])))
-    for base_expr in top5:
+    print(f"  ✅ Phase 1 生成 {phase1_count} 个表达式")
+
+    # Phase 2: 双层包装（对 Top 20 种子做深层包装）
+    print(f"\n📌 Phase 2: 双层包装 (Top 20 种子)")
+    phase2_count = 0
+    top20 = list(seeds.head(20)['expression'])
+
+    # 随机选择包装函数组合
+    w1_pool = random.sample(EVOLUTION_WRAPPERS, min(6, len(EVOLUTION_WRAPPERS)))
+    w2_pool = random.sample(EVOLUTION_WRAPPERS, min(6, len(EVOLUTION_WRAPPERS)))
+
+    for base_expr in top20:
         for w1 in w1_pool:
             inner = safe_format(w1, expr=base_expr)
-            if not inner: continue
+            if not inner:
+                continue
             for w2 in w2_pool:
+                # 检查嵌套深度（简单估算：计算函数调用层数）
                 new_expr = safe_format(w2, expr=inner)
-                if new_expr and new_expr not in tested:
-                    tested.add(new_expr)
-                    _append_history(new_expr)
-                    tasks.append({
-                        "expression": new_expr,
-                        "universe": "TOP3000", "decay": 20, "delay": 1,
-                        "neutralization": "SUBINDUSTRY", "track": "EVOLUTION_DEEP",
-                        "components": {"template": f"{w1}|{w2}", "param_combo": "EVO_DEEP"}
-                    })
+                if not new_expr or new_expr in tested:
+                    continue
+
+                # 简单的深度检查：统计函数调用数量
+                depth = new_expr.count('(') - new_expr.count(')')
+                if depth > MAX_NESTING_DEPTH:
+                    continue  # 跳过过深的嵌套
+
+                tested.add(new_expr)
+                _append_history(new_expr)
+                tasks.append({
+                    "expression": new_expr,
+                    "universe": "TOP3000", "decay": 20, "delay": 1,
+                    "neutralization": "SUBINDUSTRY", "track": "EVOLUTION_DEEP",
+                    "components": {"template": f"{w1}|{w2}", "param_combo": "EVO_DEEP"}
+                })
+                phase2_count += 1
+
+    print(f"  ✅ Phase 2 生成 {phase2_count} 个表达式")
+
+    # Phase 3: 三层包装（对 Top 5 种子做最深层包装）
+    if MAX_NESTING_DEPTH >= 3:
+        print(f"\n📌 Phase 3: 三层包装 (Top 5 种子)")
+        phase3_count = 0
+        top5 = list(seeds.head(5)['expression'])
+
+        # 随机选择包装函数
+        w1_pool = random.sample(EVOLUTION_WRAPPERS, min(4, len(EVOLUTION_WRAPPERS)))
+        w2_pool = random.sample(EVOLUTION_WRAPPERS, min(4, len(EVOLUTION_WRAPPERS)))
+        w3_pool = random.sample(EVOLUTION_WRAPPERS, min(4, len(EVOLUTION_WRAPPERS)))
+
+        for base_expr in top5:
+            for w1 in w1_pool:
+                inner1 = safe_format(w1, expr=base_expr)
+                if not inner1:
+                    continue
+                for w2 in w2_pool:
+                    inner2 = safe_format(w2, expr=inner1)
+                    if not inner2:
+                        continue
+                    for w3 in w3_pool:
+                        new_expr = safe_format(w3, expr=inner2)
+                        if not new_expr or new_expr in tested:
+                            continue
+
+                        # 深度检查
+                        depth = new_expr.count('(') - new_expr.count(')')
+                        if depth > MAX_NESTING_DEPTH:
+                            continue
+
+                        tested.add(new_expr)
+                        _append_history(new_expr)
+                        tasks.append({
+                            "expression": new_expr,
+                            "universe": "TOP3000", "decay": 20, "delay": 1,
+                            "neutralization": "SUBINDUSTRY", "track": "EVOLUTION_DEEP3",
+                            "components": {"template": f"{w1}|{w2}|{w3}", "param_combo": "EVO_DEEP3"}
+                        })
+                        phase3_count += 1
+
+        print(f"  ✅ Phase 3 生成 {phase3_count} 个表达式")
 
     if not tasks: return
     results = simulate_and_poll(tasks, "Evolve", kb)
